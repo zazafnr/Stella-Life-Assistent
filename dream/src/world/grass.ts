@@ -11,7 +11,7 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
   // ein Halm: 4 Segmente, oben spitz
   const seg = 4, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= seg; i++) {
-    const t = i / seg, w = 0.024 * (1 - t * 0.9);
+    const t = i / seg, w = 0.016 * (1 - t * 0.9);
     pos.push(-w, t, 0, w, t, 0);
     uv.push(0, t, 1, t);
   }
@@ -60,7 +60,7 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
         float keep = step(aOff.z, dens * fade * 1.05);
         float h = texture2D(uH, muv).r;
         float rot = aOff.w * 6.2831;
-        float tall = mix(0.2, 0.46, gh(floor(base*0.7))) * mix(0.7, 1.25, fract(aOff.w*7.31)) * keep;
+        float tall = mix(0.11, 0.26, gh(floor(base*0.7))) * mix(0.75, 1.2, fract(aOff.w*7.31)) * keep;
         vec3 transformed = vec3(position.x, position.y * tall, 0.0);
         float c = cos(rot), s = sin(rot);
         transformed.xz = mat2(c, -s, s, c) * transformed.xz;

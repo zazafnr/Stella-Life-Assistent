@@ -5,14 +5,15 @@ import { surfaceAt, LAKE, BUILDINGS, rotX, rotZ, BOUNDS } from './layout';
 import { ground } from './terrain';
 import type { Collider } from '../engine/player';
 
-interface Variant { preset: string; seed: number; scale: [number, number]; leaves?: number; tint?: number; }
+/** height: Zielhöhe in Metern (ez-tree-Vorlagen sind 45–90 m hoch und werden auf echte Parkbaum-Größen gebracht) */
+interface Variant { preset: string; seed: number; height: [number, number]; leaves?: number; tint?: number; }
 const VARIANTS: Variant[] = [
-  { preset: 'Oak Large', seed: 11, scale: [0.8, 1.0], leaves: 0.7 },
-  { preset: 'Oak Medium', seed: 23, scale: [0.9, 1.15] },
-  { preset: 'Ash Medium', seed: 5, scale: [0.85, 1.1] },
-  { preset: 'Ash Large', seed: 41, scale: [0.75, 0.95], leaves: 0.7 },
-  { preset: 'Aspen Medium', seed: 17, scale: [0.9, 1.1] },
-  { preset: 'Pine Medium', seed: 3, scale: [0.85, 1.15] },
+  { preset: 'Oak Large', seed: 11, height: [15, 19], leaves: 0.7 },
+  { preset: 'Oak Medium', seed: 23, height: [11, 15] },
+  { preset: 'Ash Medium', seed: 5, height: [13, 17] },
+  { preset: 'Ash Large', seed: 41, height: [16, 21], leaves: 0.7 },
+  { preset: 'Aspen Medium', seed: 17, height: [12, 16] },
+  { preset: 'Pine Medium', seed: 3, height: [16, 23] },
 ];
 
 export interface Trees { group: THREE.Group; colliders: Collider[]; update(t: number, cam?: THREE.Vector3): void; }
@@ -30,7 +31,7 @@ function placements(): { x: number; z: number; v: number; s: number; r: number }
       const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
       if (Math.abs(lx) < b.w / 2 + 5 && Math.abs(lz) < b.d / 2 + 5) return false;
     }
-    for (const p of out) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 110) return false;
+    for (const p of out) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 52) return false;
     return true;
   };
   const tryAdd = (x: number, z: number, variants: number[]) => {
@@ -38,20 +39,20 @@ function placements(): { x: number; z: number; v: number; s: number; r: number }
     out.push({ x, z, v: variants[Math.floor(r() * variants.length)]!, s: r(), r: r() * Math.PI * 2 });
   };
   // Park (westlich), dichter am Rand, Lichtungen in der Mitte
-  for (let i = 0; i < 900 && out.length < 75; i++) {
+  for (let i = 0; i < 2400 && out.length < 170; i++) {
     const x = -280 + r() * 170, z = -170 + r() * 350;
     const clearing = Math.hypot(x + 150, z - 10) < 34 || Math.hypot(x + 210, z - 130) < 28 || Math.hypot(x + 120, z - 120) < 25 || Math.hypot(x + 220, z - 30) < 22;
     if (!clearing) tryAdd(x, z, [0, 1, 2, 3, 4]);
   }
   // Gärten und Campus
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 900; i++) {
     const x = 160 + r() * 130, z = -40 + r() * 230;
     tryAdd(x, z, [1, 2, 4]);
   }
   // Schule ↔ Campus Wiese
-  for (let i = 0; i < 200; i++) tryAdd(-40 + r() * 200, 60 + r() * 130, [0, 1, 2]);
+  for (let i = 0; i < 400; i++) tryAdd(-40 + r() * 200, 60 + r() * 130, [0, 1, 2]);
   // Waldrand außerhalb (Horizont)
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1600; i++) {
     const a = r() * Math.PI * 2, d = 1.03 + r() * 0.25;
     const x = Math.cos(a) * (BOUNDS.maxX + 18) * d, z = Math.sin(a) * (BOUNDS.maxZ + 14) * d;
     tryAdd(x, z, [5, 5, 1, 3]);
@@ -75,12 +76,11 @@ function makeTree(v: Variant, lod: 'near' | 'far'): Tree {
   t.loadPreset(v.preset as never);
   t.options.seed = v.seed;
   const o = t.options;
-  o.leaves.count = Math.round(o.leaves.count * (v.leaves ?? 1) * (lod === 'far' ? 0.22 : 0.6));
+  o.leaves.count = Math.round(o.leaves.count * (v.leaves ?? 1) * (lod === 'far' ? 0.42 : 0.7));
   if (lod === 'far') {
     // weniger Leaves, dafür größer → gleiche Silhouette; Äste grob
-    o.leaves.size *= 1.7;
+    o.leaves.size *= 1.6;
     for (const k of [0, 1, 2, 3] as const) { o.branch.sections[k] = Math.max(2, Math.ceil(o.branch.sections[k] * 0.4)); o.branch.segments[k] = Math.max(3, Math.ceil(o.branch.segments[k] * 0.5)); }
-    o.bark.textured = false;
   } else {
     o.leaves.size *= 1.2;
     for (const k of [0, 1, 2, 3] as const) o.branch.segments[k] = Math.max(4, Math.ceil(o.branch.segments[k] * 0.75));
@@ -89,7 +89,7 @@ function makeTree(v: Variant, lod: 'near' | 'far'): Tree {
   return t;
 }
 
-const NEAR = 85; // m: bis hier volle Bäume mit Schatten
+const NEAR = 110; // m: bis hier volle Bäume mit Schatten
 
 export function createTrees(): Trees {
   const group = new THREE.Group();
@@ -103,18 +103,21 @@ export function createTrees(): Trees {
     const mine = places.filter((p) => p.v === vi);
     if (!mine.length) return;
     const slot: Slot = { mats: [], pos: [], near: [], far: [] };
+    const built = (['near', 'far'] as const).map((lod) => ({ lod, t: makeTree(v, lod) }));
+    // Höhe der Vorlage messen → Maßstab für echte Baumhöhen
+    const box = new THREE.Box3().setFromObject(built[0]!.t);
+    const raw = Math.max(1, box.max.y - box.min.y);
     const q = new THREE.Quaternion(), sc = new THREE.Vector3();
     for (const p of mine) {
-      const s = v.scale[0] + (v.scale[1] - v.scale[0]) * p.s;
+      const s = (v.height[0] + (v.height[1] - v.height[0]) * p.s) / raw;
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.r);
       sc.setScalar(s);
-      const at = new THREE.Vector3(p.x, ground(p.x, p.z) - 0.15, p.z);
+      const at = new THREE.Vector3(p.x, ground(p.x, p.z) - 0.05, p.z);
       slot.mats.push(new THREE.Matrix4().compose(at, q, sc));
       slot.pos.push(at);
-      colliders.push({ x: p.x, z: p.z, r: 0.45 });
+      colliders.push({ x: p.x, z: p.z, r: 0.3 });
     }
-    for (const lod of ['near', 'far'] as const) {
-      const t = makeTree(v, lod);
+    for (const { lod, t } of built) {
       trees.push(t);
       for (const part of [t.branchesMesh, t.leavesMesh]) {
         const mat = part.material as THREE.MeshPhongMaterial;
