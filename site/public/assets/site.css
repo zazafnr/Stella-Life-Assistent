@@ -307,6 +307,41 @@ footer a:hover { color: #fff; }
 .feature.students .feature-visual .glow { background: radial-gradient(circle, rgba(109,74,255,.34), rgba(109,74,255,0) 65%); }
 html, body { overflow-x: clip; }
 
+/* Portal zur Traumwelt (Sektion #dream auf /stella und /stella-students). Die Welt selbst lädt erst beim Klick (dream.js). */
+.dream { overflow: hidden; }
+.dream-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+.dream-copy .lead { margin-top: 22px; }
+.dream-copy .actions { margin-top: 34px; }
+.dream-note { margin-top: 18px; font: 400 13px/1.5 var(--mono); color: var(--faint); }
+.dream-mobile { display: none; margin-top: 18px; color: var(--muted); }
+.dream-portal { position: relative; justify-self: center; width: min(100%, 460px); aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.dream-portal span { position: absolute; border-radius: 50%; pointer-events: none; }
+.dp-glow { inset: -18%; background: radial-gradient(closest-side, rgba(255,160,210,.35), rgba(150,130,255,.18) 55%, transparent 75%); filter: blur(30px); animation: dp-breathe 6s ease-in-out infinite; }
+.dp-ring { inset: 0; background: conic-gradient(from 0deg, #ffb4d6, #b9a6ff, #8fd6ff, #c6ffe1, #ffe7a8, #ffb4d6); -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%); mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%); animation: dp-spin 14s linear infinite; filter: blur(.4px) drop-shadow(0 0 18px rgba(255,190,230,.6)); }
+.dp-core { inset: 6.5%; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fff6fb 18%, #f3e9ff 36%, #cfd9ff 58%, #9fb0ff 76%, rgba(120,110,220,.0) 100%); box-shadow: inset 0 0 60px rgba(255,255,255,.9), 0 0 80px rgba(200,180,255,.35); animation: dp-breathe 6s ease-in-out infinite reverse; }
+.dp-stars { inset: 8%; background:
+  radial-gradient(1.5px 1.5px at 22% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 22%, #fff, transparent),
+  radial-gradient(1.5px 1.5px at 62% 70%, #fff, transparent), radial-gradient(1px 1px at 35% 78%, #fff, transparent),
+  radial-gradient(1px 1px at 82% 52%, #fff, transparent), radial-gradient(1.2px 1.2px at 48% 14%, #fff, transparent);
+  animation: dp-spin 40s linear infinite reverse; opacity: .9; }
+.dp-label { left: 50%; top: 50%; transform: translate(-50%, -50%); font: 500 13px/1 var(--mono); letter-spacing: .4em; color: rgba(40,30,70,.55); border-radius: 0; }
+.dream-portal:hover .dp-core, .dream-portal:focus-visible .dp-core { box-shadow: inset 0 0 80px #fff, 0 0 120px rgba(255,200,240,.55); }
+.dream-portal:hover .dp-ring { animation-duration: 5s; }
+.dream-portal:focus-visible { outline: 2px solid var(--signal); outline-offset: 8px; }
+.dream-portal:active { transform: scale(.985); }
+@keyframes dp-spin { to { transform: rotate(1turn); } }
+@keyframes dp-breathe { 50% { transform: scale(1.04); opacity: .85; } }
+.dream.loading .dream-go { opacity: .6; pointer-events: none; }
+html.dream-on, html.dream-on body { overflow: hidden; }
+@media (max-width: 860px) {
+  .dream-grid { grid-template-columns: 1fr; }
+  .dream-portal { width: min(78%, 360px); order: -1; }
+}
+.no-dream .dream-go, .no-dream .dream-note { display: none; }
+.no-dream .dream-mobile { display: block; }
+.no-dream .dream-portal { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .dp-ring, .dp-stars, .dp-glow, .dp-core { animation: none; } }
+
 .legal { padding-block: clamp(48px, 8vw, 100px) clamp(64px, 10vw, 140px); display: grid; gap: clamp(56px, 8vw, 110px); }
 .doc { max-width: 720px; display: grid; gap: 16px; scroll-margin-top: 100px; }
 .doc h1 { font-size: clamp(44px, 7vw, 88px); letter-spacing: -.05em; margin-bottom: 8px; }

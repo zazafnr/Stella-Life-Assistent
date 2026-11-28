@@ -43,6 +43,13 @@ Die Stella-Seite zeigt direkt nach dem Hero die Sektion „Film“ (`#film`; Que
 - **Lokal prüfen:** in `site/` `npx wrangler dev`, dann
   `curl -sI -H "Range: bytes=0-1" http://localhost:8787/assets/video/stella-film-3.mp4` → `206`, `Content-Range: bytes 0-1/…`.
 
+## Traumwelt (Portal „Dream“)
+
+Sektion `#dream` auf `/stella` und `/stella-students` (Quellen `site-src/dream.css`, `site-src/dream.js`, Abschnitt in `*.body.html`).
+Klick aufs Portal lädt `site/public/assets/dream/dream-<hash>.js` per `import()` – eine begehbare 3D-Welt mit 50 Szenarien und echter Stella (Gast-Modus) im Handy.
+Nur Desktop; auf Handys steht ein Hinweis. `scripts/build-site.py` setzt den Dateinamen aus `assets/dream/manifest.json` ein, deshalb vorher `cd dream && npm run build`.
+Alles Weitere: [plan/traumwelt.md](plan/traumwelt.md).
+
 ## Besucherzahlen (Website)
 
 Gezählt wird nur mit **Cloudflare Web Analytics**: ohne Cookies, nichts auf dem Gerät, daher kein Cookie-Hinweis nötig. Eingeschaltet in Cloudflare →

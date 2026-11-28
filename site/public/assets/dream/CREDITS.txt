@@ -1,0 +1,19 @@
+Haven, 2126 – credits for third-party assets
+
+## Textures
+Poly Haven – aerial_grass_rock (CC0) https://polyhaven.com/a/aerial_grass_rock
+Poly Haven – patterned_paving_02 (CC0) https://polyhaven.com/a/patterned_paving_02
+Poly Haven – concrete_floor_02 (CC0) https://polyhaven.com/a/concrete_floor_02
+Poly Haven – gravel_floor_02 (CC0) https://polyhaven.com/a/gravel_floor_02
+Poly Haven – park_dirt (CC0) https://polyhaven.com/a/park_dirt
+
+## People and animals
+Microsoft Rocketbox Avatar Library – Copyright (c) 2020 Microsoft, MIT License. https://github.com/microsoft/Microsoft-Rocketbox
+GLB conversion: codepawl/rocketbox-avatars-glb (Hugging Face), MIT.
+Gonzalez-Franco et al., The Rocketbox library and the utility of freely available rigged avatars, Frontiers in Virtual Reality 2020, doi:10.3389/frvir.2020.561558
+
+## Code (bundled in dream-*.js, licence notices at the end of that file)
+three.js – MIT · postprocessing – Zlib · n8ao – ISC · ez-tree (procedural trees, incl. bark and leaf textures) by Daniel Greenheck – MIT
+
+## Own models
+Vehicles, benches, wheelchair, lamps, planters (models/*.glb): made for Haven, 2126 with Blender (dream/blender/models.py). Buildings, terrain, grass, water, birds and the pyjama body are generated in code.

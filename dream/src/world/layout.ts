@@ -1,0 +1,193 @@
+// Grundriss von „Haven, 2126“. x = Osten, z = Süden, Meter. Begehbar ca. x −300…300, z −200…200.
+// Alles, was Ort hat (Wege, Gebäude, Szenario-Plätze), steht hier, damit Gelände, Gras, Kollision und Szenarien übereinstimmen.
+
+export interface Spot { x: number; z: number; /** Blickrichtung der Figuren (rad, 0 = nach +z) */ face: number; }
+export type V2 = [number, number];
+
+export const BOUNDS = { minX: -290, maxX: 290, minZ: -190, maxZ: 190 };
+
+export const LAKE = { x: -175, z: 70, rx: 52, rz: 36 };
+
+/** Wege als Polylinien mit Breite. kind bestimmt Belag. */
+export interface Path { pts: V2[]; w: number; kind: 'street' | 'path' | 'plaza' | 'gravel'; }
+
+export const PATHS: Path[] = [
+  // Hauptachse West–Ost: Park → Market Street → Skyport → Garden Homes
+  { pts: [[-260, 10], [-200, 0], [-120, -10], [-80, -40], [70, -40], [110, -20], [160, -5], [260, -5]], w: 8, kind: 'street' },
+  // Market Street (breite Fußgängerzone)
+  { pts: [[-80, -40], [70, -40]], w: 18, kind: 'plaza' },
+  // Park-Rundweg um den See (Joggingweg)
+  { pts: ellipse(LAKE.x, LAKE.z, LAKE.rx + 12, LAKE.rz + 10, 36), w: 3.2, kind: 'gravel' },
+  // Park-Querweg
+  { pts: [[-120, -10], [-130, 30], [-118, 110], [-90, 150]], w: 3, kind: 'gravel' },
+  // Nord–Süd: Market → Schule
+  { pts: [[-10, -40], [-5, 20], [10, 80], [40, 100]], w: 6, kind: 'path' },
+  // Skyport → Campus
+  { pts: [[110, -20], [130, 40], [160, 110], [180, 130]], w: 6, kind: 'path' },
+  // Garden Homes Wohnstraße
+  { pts: [[200, -5], [205, 60], [215, 120]], w: 7, kind: 'street' },
+  // Schule ↔ Campus
+  { pts: [[40, 100], [100, 120], [180, 130]], w: 5, kind: 'path' },
+];
+
+/** befestigte Flächen (Kreis/Ellipse) */
+export const PLAZAS: { x: number; z: number; rx: number; rz: number; kind: Path['kind'] }[] = [
+  { x: 115, z: -20, rx: 34, rz: 26, kind: 'plaza' },   // Skyport Plaza
+  { x: 40, z: 110, rx: 30, rz: 22, kind: 'plaza' },    // Schulhof
+  { x: 180, z: 140, rx: 32, rz: 20, kind: 'path' },    // Campus-Platz
+  { x: -10, z: -40, rx: 22, rz: 14, kind: 'plaza' },   // Market Square
+];
+
+export type BuildingKind = 'tower' | 'house' | 'shop' | 'cafe' | 'school' | 'library' | 'hall' | 'station' | 'workshop' | 'kiosk' | 'office';
+export interface Building { id: string; kind: BuildingKind; x: number; z: number; rot: number; w: number; d: number; h: number; sign?: string; color?: string; }
+
+export const BUILDINGS: Building[] = [
+  // Market Street Nordseite (Fronten nach +z)
+  { id: 'freshday', kind: 'shop', x: -55, z: -62, rot: 0, w: 26, d: 16, h: 9, sign: 'FreshDay', color: '#9bc59d' },
+  { id: 'florist', kind: 'shop', x: -27, z: -60, rot: 0, w: 12, d: 12, h: 7, sign: 'Bloom & Co.', color: '#f2b5c4' },
+  { id: 'tower-m1', kind: 'tower', x: -5, z: -70, rot: 0, w: 18, d: 18, h: 42 },
+  { id: 'bakery', kind: 'shop', x: 20, z: -60, rot: 0, w: 12, d: 12, h: 8, sign: 'Crumb', color: '#f0d39a' },
+  { id: 'hardware', kind: 'shop', x: 46, z: -62, rot: 0, w: 20, d: 16, h: 9, sign: 'Toolhouse', color: '#e8a56a' },
+  // Market Street Südseite (Fronten nach −z)
+  { id: 'cafe', kind: 'cafe', x: -50, z: -18, rot: Math.PI, w: 16, d: 12, h: 8, sign: 'Sunday Café', color: '#d7c3a8' },
+  { id: 'tower-m2', kind: 'tower', x: -20, z: -14, rot: Math.PI, w: 16, d: 16, h: 34 },
+  { id: 'trattoria', kind: 'cafe', x: 10, z: -18, rot: Math.PI, w: 14, d: 12, h: 8, sign: 'Trattoria Sole', color: '#e6a07a' },
+  { id: 'tower-m3', kind: 'tower', x: 40, z: -12, rot: Math.PI, w: 18, d: 18, h: 48 },
+  // Skyport
+  { id: 'station', kind: 'station', x: 130, z: -48, rot: 0, w: 40, d: 14, h: 12, sign: 'Skyport' },
+  { id: 'office', kind: 'office', x: 150, z: 12, rot: -Math.PI / 2, w: 24, d: 20, h: 38, sign: 'Commons' },
+  { id: 'tower-s1', kind: 'tower', x: 85, z: -70, rot: 0, w: 20, d: 20, h: 60 },
+  // Garden Homes (Westseite Fronten nach +x, Ostseite nach −x)
+  { id: 'house-1', kind: 'house', x: 188, z: 20, rot: Math.PI / 2, w: 12, d: 10, h: 8 },
+  { id: 'house-2', kind: 'house', x: 190, z: 48, rot: Math.PI / 2, w: 12, d: 10, h: 9 },
+  { id: 'house-3', kind: 'house', x: 192, z: 78, rot: Math.PI / 2, w: 12, d: 10, h: 8 },
+  { id: 'house-4', kind: 'house', x: 224, z: 25, rot: -Math.PI / 2, w: 12, d: 10, h: 9 },
+  { id: 'house-5', kind: 'house', x: 227, z: 55, rot: -Math.PI / 2, w: 12, d: 10, h: 8 },
+  { id: 'house-6', kind: 'house', x: 230, z: 88, rot: -Math.PI / 2, w: 12, d: 10, h: 10 },
+  // Schule
+  { id: 'school', kind: 'school', x: 40, z: 140, rot: Math.PI, w: 50, d: 18, h: 13, sign: 'Parkside School' },
+  // Campus
+  { id: 'library', kind: 'library', x: 205, z: 165, rot: Math.PI, w: 34, d: 18, h: 16, sign: 'Library' },
+  { id: 'hall', kind: 'hall', x: 150, z: 168, rot: Math.PI, w: 30, d: 18, h: 14, sign: 'Lecture Hall A' },
+  { id: 'workshop', kind: 'workshop', x: 238, z: 128, rot: -Math.PI / 2, w: 20, d: 14, h: 9, sign: 'Workshop' },
+  { id: 'campus-cafe', kind: 'cafe', x: 165, z: 112, rot: 0, w: 12, d: 10, h: 7, sign: 'Bean Lab', color: '#cfd8c1' },
+  // Park-Kiosk
+  { id: 'kiosk', kind: 'kiosk', x: -120, z: 40, rot: Math.PI / 2, w: 6, d: 6, h: 4, sign: 'Lake Kiosk' },
+];
+
+// Szenario-Plätze. face: Blickrichtung (rad um y), 0 = Blick nach +z.
+const s = (x: number, z: number, face = 0): Spot => ({ x, z, face });
+export const SPOTS: Record<string, Spot> = {
+  'market-corner': s(-70, -34, Math.PI / 2),
+  'freshday-aisle': s(-55, -50, Math.PI),
+  'florist-front': s(-27, -49, 0.2),
+  'bench-oak': s(-140, 15, 0.6),
+  'skybus-stop': s(118, -36, Math.PI),
+  'cafe-terrace': s(-52, -28, -0.3),
+  'lawn-north': s(-150, 20, 1.2),
+  'skyport-rail': s(95, -10, Math.PI / 2),
+  'cafe-window': s(-44, -27, 0.4),
+  fountain: s(115, -18, 0),
+  'garden-hiro': s(198, 22, Math.PI / 2),
+  'market-square': s(-10, -40, 0),
+  'hardware-door': s(46, -50, 0.1),
+  'jogging-path': s(-175 + 64, 70, 0),
+  'willow-lawn': s(-205, 20, 0.8),
+  'garden-grace': s(200, 50, Math.PI / 2),
+  'porch-mateo': s(217, 57, -Math.PI / 2),
+  playground: s(-95, 120, 2.2),
+  'picnic-blanket': s(-130, 125, 0.3),
+  'lake-bench': s(-175, 118, Math.PI),
+  'meadow-south': s(-210, 130, 0),
+  'skybus-cabin': s(140, -34, 0),
+  'garbage-truck': s(208, 70, 0),
+  'delivery-van': s(206, 100, 0),
+  'office-steps': s(138, 12, Math.PI / 2),
+  'lake-path': s(-175, 70 - 46, Math.PI / 2),
+  'bench-willow': s(-230, 50, 1.4),
+  'rooftop-terrace': s(100, 10, 0.4),
+  'door-adaeze': s(220, 88, -Math.PI / 2),
+  'fountain-east': s(128, -12, -0.6),
+  'cafe-terrace-2': s(10, -28, 0.2),
+  'skybus-stop-2': s(100, -36, Math.PI),
+  'schoolyard-tree': s(30, 112, 0.5),
+  'bike-racks': s(62, 118, -0.7),
+  'break-bench': s(18, 100, 0.9),
+  'break-bench-2': s(25, 96, 0.9),
+  'campus-lawn': s(185, 145, 0),
+  'library-steps': s(205, 152, 0),
+  'campus-path': s(150, 100, 0.6),
+  'campus-cafe': s(165, 122, Math.PI),
+  'campus-gate': s(130, 115, -0.4),
+  'lecture-hall': s(150, 156, 0),
+  'school-path': s(5, 50, 0),
+  'skybus-cabin-2': s(146, -34, 0),
+  workshop: s(228, 128, Math.PI / 2),
+  'school-entrance': s(40, 128, Math.PI),
+};
+
+export const STARTS = {
+  park: { x: -150, z: -2, yaw: Math.PI * 0.85 },   // Wiese am Park, Blick über den See
+  school: { x: 20, z: 70, yaw: Math.PI * 0.95 },   // Weg zur Schule, Blick auf den Schulhof
+};
+
+export function ellipse(cx: number, cz: number, rx: number, rz: number, n: number): V2[] {
+  const out: V2[] = [];
+  for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; out.push([cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]); }
+  return out;
+}
+
+/** Abstand eines Punktes zu einer Polylinie */
+export function distToPolyline(x: number, z: number, pts: V2[]): number {
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const px = ax + dx * t - x, pz = az + dz * t - z;
+    best = Math.min(best, Math.hypot(px, pz));
+  }
+  return best;
+}
+
+/** 0 = Wiese, 1 = voll befestigt; plus Belagsart */
+export function surfaceAt(x: number, z: number): { paved: number; kind: Path['kind'] | 'grass' } {
+  let paved = 0; let kind: Path['kind'] | 'grass' = 'grass';
+  for (const p of PATHS) {
+    const d = distToPolyline(x, z, p.pts) - p.w / 2;
+    const v = 1 - smooth(0, 1.2, d);
+    if (v > paved) { paved = v; kind = p.kind; }
+  }
+  for (const p of PLAZAS) {
+    const d = (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) - 1) * Math.min(p.rx, p.rz);
+    const v = 1 - smooth(0, 1.5, d);
+    if (v > paved) { paved = v; kind = p.kind; }
+  }
+  for (const b of BUILDINGS) {
+    const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
+    const d = Math.max(Math.abs(lx) - b.w / 2 - 3, Math.abs(lz) - b.d / 2 - 3);
+    const v = 1 - smooth(0, 1.5, d);
+    if (v > paved) { paved = v; kind = 'plaza'; }
+  }
+  return { paved, kind };
+}
+
+export const rotX = (x: number, z: number, a: number) => x * Math.cos(a) + z * Math.sin(a);
+export const rotZ = (x: number, z: number, a: number) => -x * Math.sin(a) + z * Math.cos(a);
+export function smooth(a: number, b: number, x: number) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+/** Gelände: sanfte Hügel, flach um Wege und Gebäude, Senke für den See. */
+export function heightAt(x: number, z: number): number {
+  const n = Math.sin(x * 0.011) * Math.cos(z * 0.013) * 3.2 + Math.sin(x * 0.027 + 1.3) * Math.sin(z * 0.021 + 0.4) * 1.4 + Math.sin((x + z) * 0.05) * 0.35;
+  // Ränder steigen an (natürliche Begrenzung)
+  const ex = Math.max(0, Math.abs(x) - 275) / 50, ez = Math.max(0, Math.abs(z) - 175) / 40;
+  const rim = (ex * ex + ez * ez) * 7;
+  const pv = surfaceAt(x, z).paved;
+  let h = n * (1 - pv * 0.85) + rim;
+  // See
+  const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
+  if (ld < 1.35) h = h * smooth(0.8, 1.35, ld) - (1 - smooth(0.55, 1.05, ld)) * 2.6;
+  return h;
+}
+
+export const WATER_LEVEL = -0.9;

@@ -1,0 +1,114 @@
+// Einstieg der Traumwelt. Die Website lädt dieses Modul erst beim Klick aufs Portal (site-src/stella.js → import()).
+import * as THREE from 'three';
+import { createOverlay } from './ui/overlay';
+import { Lids, tween, wait, blurPage, ease } from './ui/transitions';
+import { createGfx } from './engine/renderer';
+import { Player } from './engine/player';
+import { createSky } from './world/sky';
+import { bakeFields, createTerrain } from './world/terrain';
+import { createGrass } from './world/grass';
+import { createWater } from './world/water';
+import { createTrees } from './world/trees';
+import { createBuildings } from './world/buildings';
+import { STARTS } from './world/layout';
+import { World } from './world/world';
+
+export interface EnterOptions { district: 'park' | 'school'; base?: string; /** nur für Tests: ohne Übergänge */ fast?: boolean; onExit?: (reason: 'get-stella' | 'back') => void; }
+
+const ASSETS = '/assets/dream';
+let active = false;
+
+export async function enter(opts: EnterOptions) {
+  if (active) return;
+  active = true;
+  const base = opts.base ?? ASSETS;
+  let exiting = false;
+  let world: World | null = null;
+  const exit = async (reason: 'get-stella' | 'back') => {
+    if (exiting || !world) return;
+    exiting = true;
+    await world.leave();
+    blurPage(0);
+    active = false;
+    opts.onExit?.(reason);
+  };
+  const ov = createOverlay(() => world?.openPhone(), () => world?.openPhone());
+  const lids = new Lids(ov.lids);
+
+  // 1) Einschlafen: Seite wird unscharf und hell, Weiß blendet auf
+  const sleep = opts.fast ? Promise.resolve() : tween(2400, (t) => { ov.white.style.opacity = String(t); blurPage(t); }, ease.inOut);
+  ov.load.style.opacity = '0';
+  setTimeout(() => { ov.load.style.opacity = '1'; }, 1800);
+  history.pushState({ dream: true }, '', '#dream');
+
+  // 2) Laden, während es weiß ist
+  const gfx = createGfx(ov.canvas);
+  const loader = new THREE.TextureLoader();
+  const tex = (name: string, srgb = true) => { const t = loader.load(`${base}/tex/${name}.webp`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  await wait(30);
+  const fields = await bakeFields((p) => ov.setProgress(p * 0.4));
+  const sky = createSky(gfx.scene, gfx.renderer);
+  gfx.scene.add(await createTerrain(fields, tex));
+  ov.setProgress(0.5);
+  const grass = createGrass(fields, 260_000, 46);
+  gfx.scene.add(grass.mesh);
+  gfx.scene.add(createWater(sky.sunDir, true));
+  const trees = createTrees();
+  gfx.scene.add(trees.group);
+  ov.setProgress(0.6);
+  gfx.scene.add(createBuildings());
+  ov.setProgress(0.7);
+
+  const player = new Player(gfx.camera, ov.canvas);
+  player.dynamic.push(...trees.colliders);
+  const start = STARTS[opts.district];
+  player.pos.set(start.x, 0, start.z);
+  player.yaw = start.yaw;
+
+  world = new World({ gfx, ov, lids, player, sky, grass, trees, base, district: opts.district, exit });
+  (window as unknown as { __dreamDebug?: unknown }).__dreamDebug = { world, player, gfx, THREE };
+  await world.load((p) => ov.setProgress(0.7 + p * 0.3));
+  // Shader vorkompilieren, damit der erste Blick nicht ruckelt
+  player.update(0);
+  gfx.renderer.compile(gfx.scene, gfx.camera);
+  world.start();
+  await sleep;
+  if (opts.fast) { ov.white.style.display = 'none'; ov.load.style.opacity = '0'; lids.draw(1); ov.hud.style.opacity = '1'; player.enabled = true; world.audio.fadeIn(1); }
+  else await wake();
+
+  async function wake() {
+    const w = world!;
+    await wait(400);
+    // 3) Aufwachen: Augen zu (dunkel-warm), Weiß weg, Lider öffnen sich langsam, Bild noch verschwommen
+    lids.draw(0);
+    ov.load.style.opacity = '0';
+    await tween(1600, (t) => { ov.white.style.opacity = String(1 - t); }, ease.inOut);
+    ov.white.style.display = 'none';
+    const blur = (px: number) => { ov.canvas.style.filter = px > 0.05 ? `blur(${px.toFixed(2)}px) saturate(${(1 - px / 60).toFixed(2)}) brightness(${(1 + px / 50).toFixed(2)})` : ''; };
+    blur(22);
+    w.audio.fadeIn(6);
+    await wait(500);
+    await tween(1500, (t) => lids.draw(t * 0.32), ease.sine);
+    await tween(450, (t) => lids.draw(0.32 * (1 - t)), ease.in);
+    await wait(250);
+    const unblur = tween(4200, (t) => blur(22 * (1 - t)), ease.out);
+    await tween(1300, (t) => lids.draw(t * 0.62), ease.sine);
+    await wait(400);
+    await tween(220, (t) => lids.draw(0.62 * (1 - t)), ease.in);
+    await tween(1600, (t) => lids.draw(t), ease.out);
+    await unblur;
+    blur(0);
+    ov.hud.style.opacity = '1';
+    ov.cross.style.opacity = '1';
+    player.enabled = true;
+    w.showClickHint();
+  }
+  let reason: 'get-stella' | 'back' = 'back';
+  addEventListener('popstate', function onPop() { removeEventListener('popstate', onPop); void exit(reason); });
+  world.onGetStella = () => {
+    reason = 'get-stella';
+    if (history.state && (history.state as { dream?: boolean }).dream) history.back(); else void exit(reason);
+  };
+}
+
+export { World };
