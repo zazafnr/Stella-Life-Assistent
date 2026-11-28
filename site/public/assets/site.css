@@ -314,7 +314,7 @@ html, body { overflow-x: clip; }
 .dream-copy .actions { margin-top: 34px; }
 .dream-note { margin-top: 18px; font: 400 13px/1.5 var(--mono); color: var(--faint); }
 .dream-mobile { display: none; margin-top: 18px; color: var(--muted); }
-.dream-portal { position: relative; justify-self: center; width: min(100%, 460px); aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.dream-portal { position: relative; justify-self: center; margin-top: 70px; width: min(100%, 440px); aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; isolation: isolate; -webkit-tap-highlight-color: transparent; }
 .dream-portal span { position: absolute; border-radius: 50%; pointer-events: none; }
 .dp-glow { inset: -18%; background: radial-gradient(closest-side, rgba(255,160,210,.35), rgba(150,130,255,.18) 55%, transparent 75%); filter: blur(30px); animation: dp-breathe 6s ease-in-out infinite; }
 .dp-ring { inset: 0; background: conic-gradient(from 0deg, #ffb4d6, #b9a6ff, #8fd6ff, #c6ffe1, #ffe7a8, #ffb4d6); -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%); mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%); animation: dp-spin 14s linear infinite; filter: blur(.4px) drop-shadow(0 0 18px rgba(255,190,230,.6)); }
@@ -324,7 +324,15 @@ html, body { overflow-x: clip; }
   radial-gradient(1.5px 1.5px at 62% 70%, #fff, transparent), radial-gradient(1px 1px at 35% 78%, #fff, transparent),
   radial-gradient(1px 1px at 82% 52%, #fff, transparent), radial-gradient(1.2px 1.2px at 48% 14%, #fff, transparent);
   animation: dp-spin 40s linear infinite reverse; opacity: .9; }
-.dp-label { left: 50%; top: 50%; transform: translate(-50%, -50%); font: 500 13px/1 var(--mono); letter-spacing: .4em; color: rgba(40,30,70,.55); border-radius: 0; }
+.dp-label { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font: 500 clamp(15px, 1.7vw, 20px)/1 var(--display); letter-spacing: -.01em; color: rgba(38,30,80,.72); border-radius: 0; animation: dp-label 4.5s ease-in-out infinite; }
+@keyframes dp-label { 50% { opacity: .55; letter-spacing: .02em; } }
+/* Schlafmütze wie beim Sandmann: sitzt schräg auf dem Ring, der Zipfel schwingt */
+.dream-portal .dp-cap { position: absolute; left: 10%; top: -23%; width: 74%; height: auto; overflow: visible; transform: rotate(-12deg); transform-origin: 50% 90%; pointer-events: none; filter: drop-shadow(0 12px 22px rgba(20,10,60,.45)); z-index: 2; }
+.dp-cap-tip { transform-box: view-box; transform-origin: 284px 98px; animation: dp-sway 4.2s ease-in-out infinite; }
+.dp-cap-body { transform-box: view-box; transform-origin: 150px 200px; animation: dp-nod 6s ease-in-out infinite; }
+.dream-portal:hover .dp-cap-tip { animation-duration: 1.6s; }
+@keyframes dp-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(9deg); } }
+@keyframes dp-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg); } }
 .dream-portal:hover .dp-core, .dream-portal:focus-visible .dp-core { box-shadow: inset 0 0 80px #fff, 0 0 120px rgba(255,200,240,.55); }
 .dream-portal:hover .dp-ring { animation-duration: 5s; }
 .dream-portal:focus-visible { outline: 2px solid var(--signal); outline-offset: 8px; }
@@ -340,7 +348,7 @@ html.dream-on, html.dream-on body { overflow: hidden; }
 .no-dream .dream-go, .no-dream .dream-note { display: none; }
 .no-dream .dream-mobile { display: block; }
 .no-dream .dream-portal { cursor: default; }
-@media (prefers-reduced-motion: reduce) { .dp-ring, .dp-stars, .dp-glow, .dp-core { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dp-ring, .dp-stars, .dp-glow, .dp-core, .dp-label, .dp-cap-tip, .dp-cap-body { animation: none; } }
 
 .legal { padding-block: clamp(48px, 8vw, 100px) clamp(64px, 10vw, 140px); display: grid; gap: clamp(56px, 8vw, 110px); }
 .doc { max-width: 720px; display: grid; gap: 16px; scroll-margin-top: 100px; }

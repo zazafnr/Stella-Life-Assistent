@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=8acfde547b">
-<script src="/assets/site.js?v=312eebe012" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=7b2f1d58f2">
+<script src="/assets/site.js?v=b9d684ff91" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -64,17 +64,41 @@
         <h2 id="h-dream">Step into<br>a better day.</h2>
         <p class="lead">Close your eyes and wake up in 2126, right next to Parkside School. Hear how students ask Stella about tests, homework and flashcards, then try her yourself on your own phone.</p>
         <div class="actions">
-          <button type="button" class="btn dream-go" data-dream-enter>Enter the dream <span class="arrow">→</span></button>
+          <button type="button" class="btn dream-go" data-dream-enter>Start dreaming <span class="arrow">→</span></button>
         </div>
         <p class="dream-note">Desktop · best with sound · about 60&nbsp;MB · click to look around, WASD to walk</p>
         <p class="dream-mobile">The dream needs a desktop or laptop. Open this page there to step in.</p>
       </div>
-      <button type="button" class="dream-portal" data-dream-enter aria-label="Enter the dream: a walkable 3D world">
+      <button type="button" class="dream-portal" data-dream-enter aria-label="Start dreaming: step into a walkable 3D world">
         <span class="dp-glow" aria-hidden="true"></span>
         <span class="dp-ring" aria-hidden="true"></span>
         <span class="dp-core" aria-hidden="true"></span>
         <span class="dp-stars" aria-hidden="true"></span>
-        <span class="dp-label" aria-hidden="true">2126</span>
+        <span class="dp-label" aria-hidden="true">Start dreaming</span>
+        <svg class="dp-cap" viewBox="0 0 320 240" aria-hidden="true">
+          <defs>
+            <linearGradient id="dpCapG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2b2f7a"/><stop offset=".55" stop-color="#4a4fb8"/><stop offset="1" stop-color="#7d7fe0"/></linearGradient>
+            <radialGradient id="dpFur" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e0f2"/></radialGradient>
+          </defs>
+          <g class="dp-cap-body">
+            <path d="M40 198 C 62 104, 150 34, 238 40 C 270 42, 292 62, 296 96 L 284 100 C 278 80, 262 70, 242 74 C 196 84, 214 150, 266 194 Z" fill="url(#dpCapG)"/>
+            <path d="M74 150 C 120 90, 180 60, 236 58" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10" stroke-linecap="round"/>
+            <g fill="#ffe08a">
+              <path d="M112 150l4 9 10 1-8 6 3 10-9-6-9 6 3-10-8-6 10-1z"/>
+              <path d="M170 104l3 7 8 1-6 5 2 8-7-5-7 5 2-8-6-5 8-1z"/>
+              <path d="M214 150l3 7 7 1-5 4 2 7-7-4-6 4 2-7-6-4 8-1z"/>
+              <path d="M150 182l2.5 5.5 6 .5-4.5 3.5 1.5 6-5.5-3.5-5.5 3.5 1.5-6-4.5-3.5 6-.5z"/>
+            </g>
+            <g class="dp-cap-tip">
+              <path d="M284 98 C 296 118, 300 138, 296 156" fill="none" stroke="url(#dpCapG)" stroke-width="13" stroke-linecap="round"/>
+              <circle cx="295" cy="170" r="17" fill="url(#dpFur)"/>
+              <circle cx="289" cy="164" r="6" fill="#fff" opacity=".9"/>
+            </g>
+          </g>
+          <path d="M22 196 Q 150 168 284 192 Q 290 206 282 220 Q 150 196 24 226 Q 14 212 22 196 Z" fill="url(#dpFur)"/>
+          <g fill="#fff" opacity=".85"><circle cx="48" cy="210" r="7"/><circle cx="96" cy="200" r="7"/><circle cx="150" cy="195" r="7"/><circle cx="204" cy="198" r="7"/><circle cx="256" cy="206" r="7"/></g>
+        </svg>
+        
       </button>
     </div>
   </div>

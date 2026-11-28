@@ -25,6 +25,8 @@ export interface Overlay {
   lids: HTMLCanvasElement;
   load: HTMLDivElement;
   bubbles: HTMLDivElement;
+  titles: HTMLDivElement;
+  skip: HTMLDivElement;
   hud: HTMLDivElement;
   cross: HTMLDivElement;
   click: HTMLDivElement;
@@ -45,6 +47,8 @@ export function createOverlay(onWake: () => void, onPhone: () => void): Overlay 
   root.innerHTML = `
     <canvas class="d-gl" aria-hidden="true"></canvas>
     <div class="d-bubbles"></div>
+    <div class="d-titles" aria-live="polite"></div>
+    <div class="d-skip">Click to skip</div>
     <div class="d-cross"></div>
     <div class="d-click">Click to look around</div>
     <div class="d-hud">
@@ -64,7 +68,7 @@ export function createOverlay(onWake: () => void, onPhone: () => void): Overlay 
   return {
     root, load,
     canvas: q('canvas.d-gl'), white: q('.d-white'), lids: q('canvas.d-lids'),
-    bubbles: q('.d-bubbles'), hud: q('.d-hud'), cross: q('.d-cross'), click: q('.d-click'),
+    bubbles: q('.d-bubbles'), titles: q('.d-titles'), skip: q('.d-skip'), hud: q('.d-hud'), cross: q('.d-cross'), click: q('.d-click'),
     setProgress(p) { load.style.setProperty('--p', `${Math.round(p * 100)}%`); },
     destroy() { root.remove(); style.remove(); },
   };

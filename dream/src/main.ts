@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createOverlay } from './ui/overlay';
 import { Lids, tween, wait, blurPage, ease } from './ui/transitions';
+import { installTitleCss, showTitle, hideTitle } from './ui/titles';
 import { createGfx } from './engine/renderer';
 import { Player } from './engine/player';
 import { createSky } from './world/sky';
@@ -34,6 +35,7 @@ export async function enter(opts: EnterOptions) {
   };
   const ov = createOverlay(() => world?.openPhone(), () => world?.openPhone());
   const lids = new Lids(ov.lids);
+  installTitleCss();
 
   // 1) Einschlafen: Seite wird unscharf und hell, Weiß blendet auf
   const sleep = opts.fast ? Promise.resolve() : tween(2400, (t) => { ov.white.style.opacity = String(t); blurPage(t); }, ease.inOut);
@@ -99,12 +101,43 @@ export async function enter(opts: EnterOptions) {
     await tween(1500, (t) => lids.draw(t * 0.32), ease.sine);
     await tween(450, (t) => lids.draw(0.32 * (1 - t)), ease.in);
     await wait(250);
-    const unblur = tween(4200, (t) => blur(22 * (1 - t)), ease.out);
+    // Augen öffnen sich, das Bild bleibt noch weich
+    const soften = tween(3200, (t) => blur(22 - 15 * t), ease.out);
     await tween(1300, (t) => lids.draw(t * 0.62), ease.sine);
     await wait(400);
     await tween(220, (t) => lids.draw(0.62 * (1 - t)), ease.in);
     await tween(1600, (t) => lids.draw(t), ease.out);
-    await unblur;
+    await soften;
+
+    // 4) Begrüßung: drei Schriftzüge, beim letzten zieht eine riesige Sternschnuppe vorbei. Klick/Taste überspringt.
+    let skipped = false;
+    let onSkip = () => {};
+    const skipP = new Promise<void>((r) => { onSkip = r; });
+    const skip = () => { skipped = true; onSkip(); };
+    addEventListener('pointerdown', skip, { once: true });
+    addEventListener('keydown', skip, { once: true });
+    ov.skip.style.opacity = '1';
+    const hold = (ms: number) => Promise.race([wait(ms), skipP]);
+    const line = async (text: string, size: 'big' | 'mid', ms: number, by?: string, during?: () => void) => {
+      if (skipped) return;
+      const t = showTitle(ov.titles, text, size, by);
+      during?.();
+      await Promise.race([t.done, skipP]);
+      await hold(ms);
+      hideTitle(t.el);
+      await hold(700);
+    };
+    await line('Welcome to 2126', 'big', 1700);
+    await line(opts.district === 'school' ? 'Walk up to students to find out what Stella can do' : 'Walk up to people to find out what Stella can do', 'mid', 2300);
+    await line('Enjoy your dream', 'big', 2600, 'by EVOLSIOR', () => {
+      w.stars.spawnSky(gfx.camera);
+      w.audio.sparkle(gfx.camera.position.clone().add(gfx.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6)));
+    });
+    removeEventListener('pointerdown', skip); removeEventListener('keydown', skip);
+    ov.skip.style.opacity = '0';
+    for (const el of Array.from(ov.titles.children) as HTMLElement[]) hideTitle(el);
+    // 5) jetzt wird alles klar
+    await tween(skipped ? 600 : 1800, (t) => blur(7 * (1 - t)), ease.inOut);
     blur(0);
     ov.hud.style.opacity = '1';
     ov.cross.style.opacity = '1';
