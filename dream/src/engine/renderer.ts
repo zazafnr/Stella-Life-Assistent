@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, SMAAEffect, SMAAPreset, VignetteEffect, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 
-export type Quality = 'high' | 'medium';
+export type Quality = 'high' | 'medium' | 'low';
 
 export interface Gfx {
   renderer: THREE.WebGLRenderer;
@@ -12,6 +12,9 @@ export interface Gfx {
   composer: EffectComposer;
   quality: Quality;
   setQuality(q: Quality): void;
+  onQuality?: (q: Quality) => void;
+  /** Name der Grafikkarte laut Browser; software = zeichnet ohne GPU */
+  gpu: { name: string; software: boolean };
   resize(): void;
   render(dt: number): void;
 }
@@ -26,6 +29,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.06, 2600);
+  camera.layers.enable(1); // Gras liegt auf Ebene 1 (nicht gespiegelt)
 
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   composer.addPass(new RenderPass(scene, camera));
@@ -50,12 +54,16 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
 
   let quality: Quality = 'high';
   const gfx: Gfx = {
-    renderer, scene, camera, composer, quality,
+    renderer, scene, camera, composer, quality, gpu: detectGpu(renderer),
     setQuality(q) {
       quality = q; gfx.quality = q;
-      const dpr = q === 'high' ? Math.min(devicePixelRatio, 1.5) : 1;
+      // 4K-Bildschirme nicht in voller Auflösung: höchstens ~2,2 Mio. Pixel bei „high“
+      const fit = Math.sqrt(2_200_000 / (innerWidth * innerHeight));
+      const dpr = q === 'high' ? Math.min(devicePixelRatio, 1.5, fit) : q === 'medium' ? Math.min(1, fit * 0.85) : Math.min(0.75, fit * 0.7);
       renderer.setPixelRatio(dpr);
+      ao.enabled = q !== 'low';
       ao.setQualityMode(q === 'high' ? 'Medium' : 'Performance');
+      gfx.onQuality?.(q);
       gfx.resize();
     },
     resize() {
@@ -69,4 +77,11 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   };
   gfx.setQuality('high');
   return gfx;
+}
+
+function detectGpu(r: THREE.WebGLRenderer): { name: string; software: boolean } {
+  const gl = r.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  return { name, software: /swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(name) };
 }

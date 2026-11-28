@@ -85,13 +85,14 @@ export class Traffic {
     const p = new THREE.Vector3(), tan = new THREE.Vector3();
     for (const car of this.cars) {
       car.u += (car.speed * dt) / car.len;
-      if (car.u > 1) car.u -= 1;
-      car.curve.getPointAt(car.u, p);
-      car.curve.getTangentAt(car.u, tan);
+      if (car.u >= 1) car.u -= Math.floor(car.u);
+      const u = Math.min(0.9995, Math.max(0, car.u));
+      car.curve.getPointAt(u, p);
+      car.curve.getTangentAt(u, tan);
       car.bob += dt;
       car.obj.position.copy(p).add(new THREE.Vector3(0, Math.sin(car.bob * 1.3) * 0.25, 0));
       const yaw = Math.atan2(tan.x, tan.z);
-      const ahead = new THREE.Vector3(); car.curve.getTangentAt(Math.min(1, car.u + 0.01), ahead);
+      const ahead = new THREE.Vector3(); car.curve.getTangentAt(Math.min(0.9995, u + 0.01), ahead);
       const turn = Math.atan2(ahead.x, ahead.z) - yaw;
       car.obj.rotation.set(-tan.y * 0.6, yaw, -Math.atan2(Math.sin(turn), Math.cos(turn)) * 6, 'YXZ');
     }

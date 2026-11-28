@@ -15,7 +15,7 @@ const VARIANTS: Variant[] = [
   { preset: 'Pine Medium', seed: 3, scale: [0.85, 1.15] },
 ];
 
-export interface Trees { group: THREE.Group; colliders: Collider[]; update(t: number): void; }
+export interface Trees { group: THREE.Group; colliders: Collider[]; update(t: number, cam?: THREE.Vector3): void; }
 
 function rng(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
@@ -59,49 +59,97 @@ function placements(): { x: number; z: number; v: number; s: number; r: number }
   return out;
 }
 
+/** Blätter-Material von ez-tree für Instanzen nachrüsten (es ersetzt project_vertex ohne instanceMatrix) */
+function patchLeaves(mat: THREE.MeshPhongMaterial) {
+  if (mat.userData.instPatched) return;
+  const orig = mat.onBeforeCompile.bind(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    orig(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('mvPosition = modelViewMatrix * mvPosition;', '#ifdef USE_INSTANCING\n        mvPosition = instanceMatrix * mvPosition;\n#endif\n        mvPosition = modelViewMatrix * mvPosition;');
+  };
+  mat.userData.instPatched = true;
+}
+
+function makeTree(v: Variant, lod: 'near' | 'far'): Tree {
+  const t = new Tree();
+  t.loadPreset(v.preset as never);
+  t.options.seed = v.seed;
+  const o = t.options;
+  o.leaves.count = Math.round(o.leaves.count * (v.leaves ?? 1) * (lod === 'far' ? 0.22 : 0.6));
+  if (lod === 'far') {
+    // weniger Leaves, dafür größer → gleiche Silhouette; Äste grob
+    o.leaves.size *= 1.7;
+    for (const k of [0, 1, 2, 3] as const) { o.branch.sections[k] = Math.max(2, Math.ceil(o.branch.sections[k] * 0.4)); o.branch.segments[k] = Math.max(3, Math.ceil(o.branch.segments[k] * 0.5)); }
+    o.bark.textured = false;
+  } else {
+    o.leaves.size *= 1.2;
+    for (const k of [0, 1, 2, 3] as const) o.branch.segments[k] = Math.max(4, Math.ceil(o.branch.segments[k] * 0.75));
+  }
+  t.generate();
+  return t;
+}
+
+const NEAR = 85; // m: bis hier volle Bäume mit Schatten
+
 export function createTrees(): Trees {
   const group = new THREE.Group();
   group.name = 'trees';
   const places = placements();
   const colliders: Collider[] = [];
   const trees: Tree[] = [];
+  type Slot = { mats: THREE.Matrix4[]; pos: THREE.Vector3[]; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] };
+  const slots: Slot[] = [];
   VARIANTS.forEach((v, vi) => {
-    const t = new Tree();
-    t.loadPreset(v.preset as never);
-    t.options.seed = v.seed;
-    if (v.leaves) t.options.leaves.count = Math.round(t.options.leaves.count * v.leaves);
-    t.generate();
-    trees.push(t);
     const mine = places.filter((p) => p.v === vi);
     if (!mine.length) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-    for (const part of [t.branchesMesh, t.leavesMesh]) {
-      const mat = part.material as THREE.MeshPhongMaterial;
-      if (part === t.leavesMesh && !mat.userData.instPatched) {
-        // ez-tree ersetzt project_vertex ohne instanceMatrix → nachrüsten
-        const orig = mat.onBeforeCompile.bind(mat);
-        mat.onBeforeCompile = (sh, r) => {
-          orig(sh, r);
-          sh.vertexShader = sh.vertexShader.replace('mvPosition = modelViewMatrix * mvPosition;', '#ifdef USE_INSTANCING\n        mvPosition = instanceMatrix * mvPosition;\n#endif\n        mvPosition = modelViewMatrix * mvPosition;');
-        };
-        mat.userData.instPatched = true;
-        mat.color.multiplyScalar(1.0);
-      }
-      const inst = new THREE.InstancedMesh(part.geometry, mat, mine.length);
-      if (part === t.leavesMesh) inst.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest || 0.5 });
-      mine.forEach((p, i) => {
-        const s = v.scale[0] + (v.scale[1] - v.scale[0]) * p.s;
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.r);
-        sc.setScalar(s);
-        m.compose(new THREE.Vector3(p.x, ground(p.x, p.z) - 0.15, p.z), q, sc);
-        inst.setMatrixAt(i, m);
-      });
-      inst.castShadow = true;
-      inst.receiveShadow = part === t.leavesMesh;
-      inst.computeBoundingSphere();
-      group.add(inst);
+    const slot: Slot = { mats: [], pos: [], near: [], far: [] };
+    const q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (const p of mine) {
+      const s = v.scale[0] + (v.scale[1] - v.scale[0]) * p.s;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.r);
+      sc.setScalar(s);
+      const at = new THREE.Vector3(p.x, ground(p.x, p.z) - 0.15, p.z);
+      slot.mats.push(new THREE.Matrix4().compose(at, q, sc));
+      slot.pos.push(at);
+      colliders.push({ x: p.x, z: p.z, r: 0.45 });
     }
-    for (const p of mine) colliders.push({ x: p.x, z: p.z, r: 0.45 });
+    for (const lod of ['near', 'far'] as const) {
+      const t = makeTree(v, lod);
+      trees.push(t);
+      for (const part of [t.branchesMesh, t.leavesMesh]) {
+        const mat = part.material as THREE.MeshPhongMaterial;
+        if (part === t.leavesMesh) patchLeaves(mat);
+        const inst = new THREE.InstancedMesh(part.geometry, mat, mine.length);
+        inst.count = 0;
+        if (part === t.leavesMesh && lod === 'near') inst.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest || 0.5 });
+        inst.castShadow = lod === 'near';
+        inst.receiveShadow = part === t.leavesMesh && lod === 'near';
+        inst.frustumCulled = false;
+        group.add(inst);
+        slot[lod].push(inst);
+      }
+    }
+    slots.push(slot);
   });
-  return { group, colliders, update(time) { for (const t of trees) t.update(time); } };
+  // Nah/Fern neu verteilen, wenn sich der Spieler bewegt hat
+  const last = new THREE.Vector3(1e9, 0, 0);
+  const assign = (cam: THREE.Vector3) => {
+    for (const s of slots) {
+      let n = 0, f = 0;
+      s.pos.forEach((p, i) => {
+        const near = Math.hypot(p.x - cam.x, p.z - cam.z) < NEAR;
+        for (const m of near ? s.near : s.far) m.setMatrixAt(near ? n : f, s.mats[i]!);
+        if (near) n++; else f++;
+      });
+      for (const m of s.near) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+      for (const m of s.far) { m.count = f; m.instanceMatrix.needsUpdate = true; }
+    }
+  };
+  return {
+    group, colliders,
+    update(time, cam) {
+      for (const t of trees) t.update(time);
+      if (cam && Math.hypot(cam.x - last.x, cam.z - last.z) > 8) { last.copy(cam); assign(cam); }
+    },
+  };
 }

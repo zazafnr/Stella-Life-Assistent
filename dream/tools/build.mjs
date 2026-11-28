@@ -14,7 +14,7 @@ const watch = process.argv.includes('--watch');
 
 const opts = {
   entryPoints: [join(root, 'src', 'main.ts')],
-  bundle: true, format: 'esm', target: 'es2022', minify: !watch, sourcemap: false,
+  bundle: true, format: 'esm', target: 'es2022', minify: !watch && !process.env.DREAM_DEBUG, sourcemap: false,
   write: false, legalComments: 'eof', logLevel: 'info',
   define: { 'process.env.NODE_ENV': '"production"' },
 };

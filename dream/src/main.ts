@@ -59,6 +59,14 @@ export async function enter(opts: EnterOptions) {
   gfx.scene.add(createBuildings());
   ov.setProgress(0.7);
 
+  // Qualitätsstufe: Schattenauflösung und Grasdichte mitziehen
+  gfx.onQuality = (q) => {
+    const size = q === 'high' ? 4096 : 2048;
+    if (sky.sun.shadow.mapSize.x !== size) { sky.sun.shadow.mapSize.set(size, size); sky.sun.shadow.map?.dispose(); (sky.sun.shadow as { map: unknown }).map = null; }
+    (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 110_000 : q === 'medium' ? 180_000 : 260_000;
+  };
+  if (/[?&]q=(low|medium|high)/.test(location.search)) gfx.setQuality(location.search.match(/[?&]q=(low|medium|high)/)![1] as 'low');
+
   const player = new Player(gfx.camera, ov.canvas);
   player.dynamic.push(...trees.colliders);
   const start = STARTS[opts.district];

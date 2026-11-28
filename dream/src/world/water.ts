@@ -34,7 +34,7 @@ export function createWater(sunDir: THREE.Vector3, fog: boolean): Water {
   const geo = new THREE.CircleGeometry(1, 96);
   geo.scale(LAKE.rx * 1.18, LAKE.rz * 1.18, 1);
   const water = new Water(geo, {
-    textureWidth: 1024, textureHeight: 1024,
+    textureWidth: 512, textureHeight: 512,
     waterNormals: waveNormals(),
     sunDirection: sunDir.clone().normalize(),
     sunColor: 0xfff4e0,
@@ -50,5 +50,12 @@ export function createWater(sunDir: THREE.Vector3, fog: boolean): Water {
   // Wasser spiegelt physikalisch nur ~4 % senkrecht (Water.js nimmt 30 % → wirkt wie Eis)
   m.fragmentShader = m.fragmentShader.replace('float rf0 = 0.3;', 'float rf0 = 0.035;');
   water.name = 'lake';
+  // Spiegelung nur rendern, wenn man nah genug ist, um sie zu sehen
+  const mirror = water.onBeforeRender;
+  const center = new THREE.Vector3(LAKE.x, WATER_LEVEL, LAKE.z);
+  water.onBeforeRender = function (...args) {
+    const cam = args[2] as THREE.Camera;
+    if (cam.position.distanceTo(center) < 230) mirror.apply(this, args);
+  };
   return water;
 }

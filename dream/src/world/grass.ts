@@ -92,6 +92,8 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
   mesh.receiveShadow = true;
   mesh.castShadow = false;
   mesh.name = 'grass';
+  // Ebene 1: nicht in der See-Spiegelung (deren Kamera sieht nur Ebene 0)
+  mesh.layers.set(1);
   return {
     mesh,
     update(t, cam) { uniforms.uTime.value = t; uniforms.uCam.value.copy(cam); },

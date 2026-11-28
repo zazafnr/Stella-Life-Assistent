@@ -67,6 +67,7 @@ export class World {
     if (!this.running) return;
     if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); this.phone.toggle(); }
     if (e.code === 'Escape' && this.phone.open) this.phone.hide();
+    if (e.code === 'KeyF') this.toggleFps();
   };
   private onResize = () => { this.o.gfx.resize(); this.o.lids.resize(); };
   private onLock = () => { if (this.o.player.locked) this.o.ov.click.style.opacity = '0'; else if (!this.phone.open && this.running) this.showClickHint(); };
@@ -136,6 +137,8 @@ export class World {
 
   start() {
     this.running = true;
+    this.softwareWarning();
+    if (/[?&]fps\b/.test(location.search)) this.toggleFps();
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
@@ -147,16 +150,21 @@ export class World {
     this.raf = requestAnimationFrame(loop);
   }
 
+  prof: Record<string, number> = {};
+  private mark(k: string, t0: number) { const v = performance.now() - t0; this.prof[k] = (this.prof[k] ?? v) * 0.9 + v * 0.1; return performance.now(); }
+
   private frame(dt: number) {
     const { gfx, player, sky, grass, trees } = this.o;
+    let t0 = performance.now();
     this.t += dt;
     player.update(dt);
     const cam = gfx.camera.position;
     const camDir = gfx.camera.getWorldDirection(new THREE.Vector3());
     sky.update(dt, cam);
     grass.update(this.t, cam);
-    trees.update(this.t);
+    trees.update(this.t, cam);
     this.body?.update(dt, player);
+    t0 = this.mark('pre', t0);
     // Figuren: nah = volle Animation, fern = gedrosselt, sehr fern = keine
     let k = 0;
     for (const p of [...this.director.persons.values(), ...this.extras]) {
@@ -165,6 +173,7 @@ export class World {
       p.update(detail ? (d < 35 ? dt : dt * 3) : dt, cam, detail);
       p.root.visible = d < 160;
     }
+    t0 = this.mark('people', t0);
     for (const d of this.ducks) {
       const s = d.userData.swim as { a: number; s: number; r: number };
       s.a += dt * s.s * 0.12;
@@ -187,7 +196,11 @@ export class World {
     this.birds.update(dt, cam);
     this.audio.near.copy(cam);
     this.audio.setZones(this.zones(cam), dt);
+    t0 = this.mark('logic', t0);
+    gfx.renderer.info.autoReset = false; gfx.renderer.info.reset();
     gfx.render(dt);
+    t0 = this.mark('render', t0);
+    (window as unknown as { __dreamProf?: unknown }).__dreamProf = this.prof;
     this.autoQuality(dt);
   }
 
@@ -203,14 +216,41 @@ export class World {
     return { park: 0.25 + park * 0.75, lake: lake * 1.1, city, school: school * 0.9, street: street * (1 - school) * 0.8 };
   }
 
+  private fpsEl: HTMLDivElement | null = null;
   private autoQuality(dt: number) {
     this.fpsAcc += dt; this.fpsN++;
-    if (this.fpsAcc < 2) return;
+    if (this.fpsAcc < 1.5) return;
     const fps = this.fpsN / this.fpsAcc;
     this.fpsAcc = 0; this.fpsN = 0;
-    if (fps < 40 && this.o.gfx.quality === 'high') { if (++this.lowFrames >= 2) { this.o.gfx.setQuality('medium'); console.info('dream: Qualität → medium', fps.toFixed(0)); } }
-    else this.lowFrames = 0;
     (window as unknown as { __dreamFps?: number }).__dreamFps = fps;
+    const g = this.o.gfx;
+    if (this.fpsEl) this.fpsEl.textContent = `${fps.toFixed(0)} fps · ${g.quality} · ${g.gpu.name.slice(0, 60)}`;
+    if (this.t < 6) return; // Anlaufphase (Shader, Texturen) nicht werten
+    if (fps < 42) {
+      if (++this.lowFrames >= 2) {
+        this.lowFrames = 0;
+        const next = g.quality === 'high' ? 'medium' : g.quality === 'medium' ? 'low' : null;
+        if (next) { g.setQuality(next); console.info(`dream: Qualität → ${next} (${fps.toFixed(0)} fps)`); }
+      }
+    } else this.lowFrames = 0;
+  }
+
+  toggleFps() {
+    if (this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; return; }
+    this.fpsEl = document.createElement('div');
+    this.fpsEl.style.cssText = 'position:absolute;right:12px;top:12px;font:500 12px "Geist Mono",monospace;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:8px;pointer-events:none';
+    this.o.ov.root.appendChild(this.fpsEl);
+  }
+
+  /** Browser zeichnet ohne Grafikkarte → klarer Hinweis statt stummer Ruckelei */
+  softwareWarning() {
+    if (!this.o.gfx.gpu.software) return;
+    this.o.gfx.setQuality('low');
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;left:50%;top:18px;transform:translateX(-50%);max-width:560px;font:400 14px/1.45 Geist,system-ui,sans-serif;color:#111;background:rgba(255,255,255,.95);padding:14px 18px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:5';
+    el.innerHTML = '<b>Your browser is drawing without your graphics card</b>, so the dream will stutter. Turn on hardware acceleration (Chrome/Edge: Settings → System → “Use graphics acceleration when available”), restart the browser and step in again.';
+    this.o.ov.root.appendChild(el);
+    setTimeout(() => el.remove(), 20000);
   }
 
   /** Aufwachen: unscharf, Augen zu, weiß, zurück zur Seite */

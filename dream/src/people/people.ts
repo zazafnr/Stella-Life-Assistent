@@ -16,6 +16,18 @@ export function fileFor(id: string): string {
   return d.base + (d.skin !== null ? `-s${Math.round(d.skin * 100)}` : '');
 }
 
+/** Nur die Gesichts-Morphs behalten, die das Rig nutzt (175 → 7): sonst prüft der Vertex-Shader 175 Gewichte je Punkt. */
+const KEEP_MORPHS = ['AA_VI_10_aa', 'AA_VI_13_O', 'AA_VI_11_E', 'AK_09_EyeBlinkLeft', 'AK_10_EyeBlinkRight', 'AK_44_MouthSmileLeft', 'AK_45_MouthSmileRight'];
+function slimMorphs(m: THREE.Mesh) {
+  const dict = m.morphTargetDictionary;
+  const g = m.geometry;
+  if (!dict || !g.morphAttributes.position) return;
+  const keep = KEEP_MORPHS.filter((n) => dict[n] !== undefined);
+  for (const key of Object.keys(g.morphAttributes)) g.morphAttributes[key] = keep.map((n) => g.morphAttributes[key]![dict[n]!]!);
+  m.morphTargetDictionary = Object.fromEntries(keep.map((n, i) => [n, i]));
+  m.morphTargetInfluences = keep.map(() => 0);
+}
+
 export class PeopleLoader {
   private gltf = new GLTFLoader();
   private cache = new Map<string, Promise<THREE.Group>>();
@@ -28,6 +40,7 @@ export class PeopleLoader {
         g.scene.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.isMesh) {
+            slimMorphs(m);
             m.castShadow = true; m.receiveShadow = true;
             m.frustumCulled = false; // Skinned-Bounding-Box stimmt bei geänderter Pose nicht
             for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
