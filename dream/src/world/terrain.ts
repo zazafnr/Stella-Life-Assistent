@@ -24,7 +24,7 @@ export async function bakeFields(onProgress: (p: number) => void): Promise<Field
       height[k] = heightAt(x, z);
       const s = surfaceAt(x, z);
       const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
-      const shore = Math.max(0, Math.min(1, (1.18 - ld) / 0.2));
+      const shore = Math.max(0, Math.min(1, (1.11 - ld) / 0.09)); // Sandstreifen an der Wasserlinie
       mask[k * 4] = Math.round(s.paved * 255);
       mask[k * 4 + 1] = KIND[s.kind] * 50;
       mask[k * 4 + 2] = Math.round(shore * 255);
@@ -111,14 +111,16 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           vec3 grass = mix(texture2D(gD,g1).rgb, texture2D(gD,g2).rgb, 0.45);
           grass *= mix(vec3(0.78,0.92,0.62), vec3(1.05,1.08,0.8), macro);
           vec3 gnor = normalize(mix(texture2D(gN,g1).xyz, texture2D(gN,g2).xyz, 0.5)*2.0-1.0);
-          vec3 dirt = texture2D(dD, vW.xz/4.0).rgb * vec3(0.8,0.74,0.64);
-          vec3 col = mix(grass, dirt, smoothstep(0.1, 0.7, m.b));
+          vec3 dirt = texture2D(dD, vW.xz/3.0).rgb;
+          // heller warmer Sand, zum Wasser hin nass und dunkler
+          vec3 sand = mix(vec3(0.74,0.64,0.48), vec3(0.42,0.36,0.27), smoothstep(0.55, 1.0, m.b)) * (0.75 + dirt * 0.5);
+          vec3 col = mix(grass, sand, smoothstep(0.05, 0.45, m.b));
           vec3 nor = gnor; float rough = 0.95;
           vec3 pcol; vec3 pnor; float prough;
           if (kind < 1.5) { vec2 uv = vW.xz/5.0; pcol = texture2D(sD,uv).rgb*vec3(1.05,1.03,1.0); pnor = texture2D(sN,uv).xyz*2.0-1.0; prough = 0.8; }
           else if (kind < 2.5) { vec2 uv = vW.xz/3.2; pcol = texture2D(pD,uv).rgb*vec3(1.08,1.04,0.98); pnor = texture2D(pN,uv).xyz*2.0-1.0; prough = 0.7; }
           else if (kind < 3.5) { vec2 uv = vW.xz/4.0; pcol = texture2D(pD,uv*0.8).rgb*vec3(1.12,1.07,0.98); pnor = texture2D(pN,uv*0.8).xyz*2.0-1.0; prough = 0.75; }
-          else { vec2 uv = vW.xz/2.5; pcol = texture2D(vD,uv).rgb*vec3(0.78,0.72,0.62); pnor = texture2D(vN,uv).xyz*2.0-1.0; prough = 0.92; }
+          else { vec2 uv = vW.xz/2.5; pcol = texture2D(vD,uv).rgb*vec3(0.6,0.54,0.45); pnor = texture2D(vN,uv).xyz*2.0-1.0; prough = 0.92; }
           col = mix(col, pcol, paved);
           nor = normalize(mix(nor, normalize(pnor), paved));
           rough = mix(rough, prough, paved);

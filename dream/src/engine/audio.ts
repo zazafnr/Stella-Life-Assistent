@@ -215,6 +215,18 @@ export class Audio {
     s.connect(f2); f2.connect(g2); g2.connect(out); s.start(t); s.stop(t + seconds);
     setTimeout(() => out.disconnect(), (seconds + 1) * 1000);
   }
+  /** leises Plätschern am Ufer */
+  splash(p: THREE.Vector3) {
+    const c = this.ctx, t = c.currentTime, out = this.panner(p);
+    for (let i = 0; i < 3; i++) {
+      const s = c.createBufferSource(); s.buffer = this.noise;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 900; f.Q.value = 1.4;
+      const g = c.createGain(); const st = t + i * 0.12 + Math.random() * 0.05;
+      g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.16, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.35);
+      s.connect(f); f.connect(g); g.connect(out); s.start(st, Math.random() * 2); s.stop(st + 0.4);
+    }
+    setTimeout(() => out.disconnect(), 1500);
+  }
   sip(p: THREE.Vector3) {
     const c = this.ctx, t = c.currentTime, out = this.panner(p);
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 2900; const g = c.createGain();

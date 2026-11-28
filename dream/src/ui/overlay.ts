@@ -15,6 +15,8 @@ const CSS = `
 #dream-root .d-hud .wake{background:rgba(255,255,255,.88);color:#111}
 #dream-root .d-cross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.15);opacity:0;transition:opacity .6s,transform .25s}
 #dream-root .d-cross.on{transform:scale(1.8)}
+#dream-root .d-note{position:absolute;left:50%;bottom:84px;transform:translate(-50%,8px);font:500 16px Geist,system-ui,sans-serif;color:#fff;background:rgba(12,12,22,.42);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:11px 20px;opacity:0;transition:opacity .6s ease,transform .6s ease;pointer-events:none;white-space:nowrap}
+#dream-root .d-note.on{opacity:1;transform:translate(-50%,0)}
 #dream-root .d-click{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:14px;color:#fff;background:rgba(12,12,18,.42);backdrop-filter:blur(10px);border-radius:999px;padding:10px 18px;opacity:0;transition:opacity .6s;pointer-events:none}
 `;
 
@@ -30,6 +32,7 @@ export interface Overlay {
   hud: HTMLDivElement;
   cross: HTMLDivElement;
   click: HTMLDivElement;
+  note: HTMLDivElement;
   setProgress(p: number): void;
   destroy(): void;
 }
@@ -51,6 +54,7 @@ export function createOverlay(onWake: () => void, onPhone: () => void): Overlay 
     <div class="d-skip">Click to skip</div>
     <div class="d-cross"></div>
     <div class="d-click">Click to look around</div>
+    <div class="d-note" role="status"></div>
     <div class="d-hud">
       <span><b>W A S D</b>walk · <b>Shift</b>run</span>
       <button class="phone"><span><b>P</b>your phone</span></button>
@@ -68,7 +72,7 @@ export function createOverlay(onWake: () => void, onPhone: () => void): Overlay 
   return {
     root, load,
     canvas: q('canvas.d-gl'), white: q('.d-white'), lids: q('canvas.d-lids'),
-    bubbles: q('.d-bubbles'), titles: q('.d-titles'), skip: q('.d-skip'), hud: q('.d-hud'), cross: q('.d-cross'), click: q('.d-click'),
+    bubbles: q('.d-bubbles'), titles: q('.d-titles'), skip: q('.d-skip'), hud: q('.d-hud'), cross: q('.d-cross'), click: q('.d-click'), note: q('.d-note'),
     setProgress(p) { load.style.setProperty('--p', `${Math.round(p * 100)}%`); },
     destroy() { root.remove(); style.remove(); },
   };

@@ -32,13 +32,13 @@ function waveNormals(size = 256): THREE.Texture {
 
 export function createWater(sunDir: THREE.Vector3, fog: boolean): Water {
   const geo = new THREE.CircleGeometry(1, 96);
-  geo.scale(LAKE.rx * 1.18, LAKE.rz * 1.18, 1);
+  geo.scale(LAKE.rx * 1.05, LAKE.rz * 1.05, 1);
   const water = new Water(geo, {
     textureWidth: 512, textureHeight: 512,
     waterNormals: waveNormals(),
     sunDirection: sunDir.clone().normalize(),
     sunColor: 0xfff4e0,
-    waterColor: 0x0f3a3e,
+    waterColor: 0x1a5566,
     distortionScale: 2.4,
     fog,
     alpha: 0.96,

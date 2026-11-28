@@ -21,6 +21,13 @@ export class Player {
   dynamic: Collider[] = [];
   /** wird gesetzt, solange das Handy offen ist – dann keine Bewegung */
   frozen = false;
+  /** wird gemeldet, wenn man gegen eine Grenze läuft (z. B. ins Wasser) */
+  onBlocked: (what: 'lake', at: THREE.Vector3) => void = () => {};
+  /** begehbare Flächen über dem Gelände (Steg): Höhe oder null */
+  walkable: (x: number, z: number) => number | null = () => null;
+  private pressing = 0;
+  private dt = 1 / 60;
+  private want = new THREE.Vector3();
 
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement) {
     addEventListener('keydown', this.onKey);
@@ -58,6 +65,7 @@ export class Player {
   };
 
   update(dt: number) {
+    this.dt = dt;
     const k = this.keys;
     const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     const s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
@@ -68,6 +76,7 @@ export class Player {
       // Kamera blickt in −z bei yaw 0
       want.set(-sin * f + cos * s, 0, -cos * f - sin * s).normalize().multiplyScalar(run ? 5.2 : 2.3);
     }
+    this.want.copy(want);
     // weiches Anfahren und Bremsen
     const a = 1 - Math.exp(-dt * (want.lengthSq() > 0 ? 6 : 9));
     this.vel.lerp(want, a);
@@ -77,7 +86,8 @@ export class Player {
     this.pos.x = next.x; this.pos.z = next.z;
     this.speed = dt > 0 ? moved / dt : 0;
     this.stride += moved / 0.75 * Math.PI; // ein Schritt ≈ 0,75 m
-    const gy = ground(this.pos.x, this.pos.z);
+    const deck = this.walkable(this.pos.x, this.pos.z);
+    const gy = deck ?? ground(this.pos.x, this.pos.z);
     this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14);
 
     // Kopf wippt leicht beim Gehen
@@ -110,8 +120,20 @@ export class Player {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + R;
       if (d < m && d > 1e-4) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; }
     }
-    // nicht ins tiefe Wasser
+    // nicht ins Wasser: weich an der Uferlinie entlanggleiten (außer auf dem Steg)
+    const B = 1.035;
     const ld = Math.hypot((p.x - LAKE.x) / LAKE.rx, (p.z - LAKE.z) / LAKE.rz);
-    if (ld < 0.97) { const k = 0.97 / ld; p.x = LAKE.x + (p.x - LAKE.x) * k; p.z = LAKE.z + (p.z - LAKE.z) * k; }
+    if (ld < B && this.walkable(p.x, p.z) === null) {
+      const k = B / ld;
+      p.x = LAKE.x + (p.x - LAKE.x) * k; p.z = LAKE.z + (p.z - LAKE.z) * k;
+      // Normale nach außen; läuft man aufs Wasser zu, nimmt die Geschwindigkeit dorthin weich ab
+      const nx = (p.x - LAKE.x) / (LAKE.rx * LAKE.rx), nz = (p.z - LAKE.z) / (LAKE.rz * LAKE.rz), nl = Math.hypot(nx, nz) || 1;
+      const into = -(this.vel.x * nx + this.vel.z * nz) / nl;
+      if (into > 0) { this.vel.x += (nx / nl) * into; this.vel.z += (nz / nl) * into; }
+      // gemeldet wird nach der Absicht (Taste Richtung Wasser), nicht nach der schon gebremsten Geschwindigkeit
+      const intent = -(this.want.x * nx + this.want.z * nz) / nl;
+      if (intent > 0.8) { this.pressing += this.dt; if (this.pressing > 0.25) { this.pressing = 0; this.onBlocked('lake', p.clone()); } }
+    } else if (this.want.lengthSq() < 0.01) this.pressing = 0; // erst zurücksetzen, wenn man loslässt
+    else this.pressing = Math.max(0, this.pressing - this.dt * 0.2);
   }
 }

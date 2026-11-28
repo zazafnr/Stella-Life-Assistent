@@ -184,9 +184,14 @@ export function heightAt(x: number, z: number): number {
   const rim = (ex * ex + ez * ez) * 7;
   const pv = surfaceAt(x, z).paved;
   let h = n * (1 - pv * 0.85) + rim;
-  // See
+  // See: ruhiges Becken. Wasserlinie genau am Ellipsenrand (ld = 1), sanfter Uferhang, Hügel erst weiter draußen
   const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
-  if (ld < 1.35) h = h * smooth(0.8, 1.35, ld) - (1 - smooth(0.55, 1.05, ld)) * 2.6;
+  if (ld < 2.7) {
+    if (ld < 1) return WATER_LEVEL - 0.06 - 2.4 * (1 - smooth(0.25, 1.0, ld));
+    const bank = WATER_LEVEL - 0.06 + 0.5 * smooth(1.0, 1.3, ld) + 0.25 * smooth(1.3, 1.75, ld);
+    const k = smooth(1.25, 2.7, ld) ** 1.5; // breiter, weicher Übergang zu den Hügeln
+    h = Math.max(bank, bank * (1 - k) + h * k);
+  }
   return h;
 }
 

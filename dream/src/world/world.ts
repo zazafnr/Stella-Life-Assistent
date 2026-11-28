@@ -18,6 +18,8 @@ import { Traffic } from './traffic';
 import { Birds } from './birds';
 import { createProps } from './props';
 import { PlayerBody } from '../engine/body';
+import { createLake, JETTY_ANGLE, type Lake } from './lake';
+import { WATER_LEVEL } from './layout';
 
 export interface WorldOptions {
   gfx: Gfx; ov: Overlay; lids: Lids; player: Player; sky: SkyRig; grass: Grass; trees: Trees; base: string; district: 'park' | 'school';
@@ -35,6 +37,9 @@ export class World {
   traffic: Traffic;
   birds: Birds;
   body: PlayerBody | null = null;
+  lake: Lake;
+  private noteUntil = 0;
+  private noteTimer = 0;
   onGetStella: () => void = () => void this.o.exit('get-stella');
   private running = false;
   private last = 0;
@@ -57,6 +62,18 @@ export class World {
     });
     this.traffic = new Traffic(gfx.scene, this.audio);
     this.birds = new Birds(gfx.scene);
+    this.lake = createLake();
+    gfx.scene.add(this.lake.group);
+    // Steg begehbar: Korridor entlang der Steg-Achse
+    const js = new THREE.Vector2(LAKE.x + Math.cos(JETTY_ANGLE) * LAKE.rx * 1.08, LAKE.z + Math.sin(JETTY_ANGLE) * LAKE.rz * 1.08);
+    const je = new THREE.Vector2(LAKE.x + Math.cos(JETTY_ANGLE) * LAKE.rx * 0.78, LAKE.z + Math.sin(JETTY_ANGLE) * LAKE.rz * 0.78);
+    const jd = je.clone().sub(js); const jl = jd.length(); jd.normalize();
+    o.player.walkable = (x, z) => {
+      const rx = x - js.x, rz = z - js.y;
+      const along = rx * jd.x + rz * jd.y, side = Math.abs(rx * -jd.y + rz * jd.x);
+      return along > 0.3 && along < jl - 0.2 && side < 0.95 ? WATER_LEVEL + 0.48 : null;
+    };
+    o.player.onBlocked = (_w, at) => this.blocked(at);
     ov.canvas.addEventListener('click', () => { if (!this.phone.open) { o.player.lock(); void this.audio.resume(); } });
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.onResize);
@@ -71,6 +88,19 @@ export class World {
   };
   private onResize = () => { this.o.gfx.resize(); this.o.lids.resize(); };
   private onLock = () => { if (this.o.player.locked) this.o.ov.click.style.opacity = '0'; else if (!this.phone.open && this.running) this.showClickHint(); };
+
+  /** sanft am Wasser abgehalten: Plätschern + kurzer Hinweis (mit Pause, damit er nicht nervt) */
+  private blocked(at: THREE.Vector3) {
+    const now = performance.now();
+    this.audio.splash(new THREE.Vector3(at.x, WATER_LEVEL, at.z));
+    if (now < this.noteUntil) return;
+    this.noteUntil = now + 10_500;
+    const n = this.o.ov.note;
+    n.textContent = 'You don’t want to get wet in your dream.';
+    n.classList.add('on');
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => n.classList.remove('on'), 2600);
+  }
 
   showClickHint() { if (!this.o.player.locked) this.o.ov.click.style.opacity = '1'; }
   openPhone() { this.phone.show(); }
@@ -192,6 +222,7 @@ export class World {
     this.director.updateScreens();
     this.o.ov.cross.classList.toggle('on', !!this.director.focus);
     this.stars.update(dt);
+    this.lake.update(this.t);
     this.traffic.update(dt, cam);
     this.birds.update(dt, cam);
     this.audio.near.copy(cam);
