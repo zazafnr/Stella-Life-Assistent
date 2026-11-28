@@ -4,7 +4,7 @@ import VisionKit
 import WebKit
 
 /// Verbindungen einrichten – so weit es geht mit „anmelden“ statt Passwörter abtippen:
-/// Gmail über Google, Schulbücher auf der echten Anbieter-Seite, WebUntis per QR-Code.
+/// Gmail/Outlook per Klick über Google bzw. Microsoft (Mail + Kalender), Schulbücher auf der echten Anbieter-Seite, WebUntis per QR-Code.
 @MainActor
 struct ConnectionsView: View {
     @Environment(Store.self) private var store
@@ -15,6 +15,7 @@ struct ConnectionsView: View {
     @State private var bookLogin: BookProvider?
     @State private var shelf: [ShelfEntry] = []
     @State private var showICloud = false
+    @State private var showOtherMail = false
     @State private var showScanner = false
     @State private var showUntisForm = false
     @State private var busy: String?
@@ -63,6 +64,12 @@ struct ConnectionsView: View {
             }
         }
         .sheet(isPresented: $showICloud) { ICloudSheet { await loadAccounts() } }
+        .sheet(isPresented: $showOtherMail) {
+            OtherMailSheet(
+                onOAuth: { provider, email in showOtherMail = false; Task { await connect(provider, email: email) } },
+                onICloud: { showOtherMail = false; showICloud = true },
+                onSaved: { await loadAccounts(); await store.refreshMe() })
+        }
         .sheet(isPresented: $showScanner) {
             QRScannerSheet { code in
                 showScanner = false
@@ -78,44 +85,69 @@ struct ConnectionsView: View {
 
     // MARK: E-Mail
 
+    private var canGoogle: Bool { store.me?.integrations.googleSignIn == true }
+    private var canMicrosoft: Bool { store.me?.integrations.microsoftSignIn == true }
+
+    private func canOAuth(_ provider: String) -> Bool { provider == "google" ? canGoogle : provider == "microsoft" ? canMicrosoft : false }
+
+    /** Zu welchem Klick-Anbieter ein Postfach gehört (Gmail → Google, Outlook → Microsoft) */
+    private func oauthProvider(_ a: MailAccount) -> String? { a.provider == "gmail" ? "google" : a.provider == "outlook" ? "microsoft" : nil }
+
+    private func authPill(_ a: MailAccount) -> String {
+        switch a.auth {
+        case "google": return a.calendar == true ? "Google · \(L("settings.mail.withCalendar"))" : "Google"
+        case "microsoft": return a.calendar == true ? "Microsoft · \(L("settings.mail.withCalendar"))" : "Microsoft"
+        default: return a.provider == "icloud" ? L("settings.mail.appPassword") : L("settings.mail.authPassword")
+        }
+    }
+
     private var mailSection: some View {
         Section {
             ForEach(accounts) { a in
                 HStack(spacing: 12) {
-                    Text(a.provider == "gmail" ? "📮" : a.provider == "icloud" ? "☁️" : "✉️").font(.system(size: 22))
+                    Text(a.provider == "gmail" ? "📮" : a.provider == "outlook" ? "📨" : a.provider == "icloud" ? "☁️" : "✉️").font(.system(size: 22))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.label).font(.system(size: 16, weight: .semibold))
-                        Text(a.lastError ?? a.user)
+                        let problem = a.missingMail == true ? L("settings.mail.missingMail") : a.lastError
+                        Text(problem ?? a.user)
                             .font(.system(size: 13))
-                            .foregroundStyle(a.lastError == nil ? Theme.muted : Theme.pinkText)
+                            .foregroundStyle(problem == nil ? Theme.muted : Theme.pinkText)
                             .lineLimit(2)
                     }
                     Spacer()
-                    Pill(text: a.auth == "google" ? "Google" : "App-Passwort", tone: a.auth == "google" ? .green : .gray)
+                    Pill(text: authPill(a), tone: a.auth == "google" || a.auth == "microsoft" ? .green : .gray)
                 }
                 .swipeActions {
-                    Button("Entfernen", role: .destructive) { Task { await deleteAccount(a) } }
-                    if a.provider == "gmail" && store.me?.integrations.googleSignIn == true {
-                        Button("Google") { Task { await signInWithGoogle(email: a.user) } }.tint(Theme.blue)
+                    Button(L("common.delete"), role: .destructive) { Task { await deleteAccount(a) } }
+                    if let p = oauthProvider(a), canOAuth(p) {
+                        Button(a.auth == p ? L("settings.mail.reconnect") : L("settings.mail.switchToOAuth")) { Task { await connect(p, email: a.user) } }.tint(Theme.blue)
                     }
                 }
             }
-            if store.me?.integrations.googleSignIn == true {
-                Button { Task { await signInWithGoogle() } } label: {
+            if canGoogle {
+                Button { Task { await connect("google") } } label: {
                     HStack(spacing: 10) {
                         Text("G").font(.system(size: 17, weight: .heavy, design: .rounded))
                             .foregroundStyle(LinearGradient(colors: [Color(hex: 0x4285F4), Color(hex: 0xEA4335), Color(hex: 0xFBBC05), Color(hex: 0x34A853)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        Text("Mit Google anmelden").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                        Text(L("settings.mail.google")).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                     }
                 }
             }
-            Button { showICloud = true } label: { Label("iCloud-Mail hinzufügen", systemImage: "icloud") }
+            if canMicrosoft {
+                Button { Task { await connect("microsoft") } } label: {
+                    HStack(spacing: 10) {
+                        MicrosoftLogo().frame(width: 17, height: 17)
+                        Text(L("settings.mail.microsoft")).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                    }
+                }
+            }
+            Button { showICloud = true } label: { Label(L("settings.mail.icloud"), systemImage: "icloud") }
+            Button { showOtherMail = true } label: { Label(L("settings.mail.other"), systemImage: "envelope") }
         } header: {
-            Text("E-Mail")
+            Text(L("settings.email"))
         } footer: {
-            Text(store.me?.integrations.googleSignIn == true
-                 ? "Gmail: anmelden und „Zulassen“ – kein Passwort nötig. Zeigt Google „App nicht überprüft“: „Erweitert“ → „Weiter zu Stella“ – das ist deine eigene Stella."
-                 : "Gmail mit Google-Anmeldung muss auf dem Server einmal eingerichtet werden (docs/google-oauth.md).")
+            // Nie Server-Hinweise für Kund:innen – fehlt die Einrichtung, sieht das nur der Owner (Einstellungen → Server im Web)
+            if canGoogle || canMicrosoft { Text(L("settings.mail.oneTap")) } else { Text(L("settings.mail.otherHint")) }
         }
     }
 
@@ -128,17 +160,17 @@ struct ConnectionsView: View {
         await store.refreshMe()
     }
 
-    /** Google im Systemfenster (ASWebAuthenticationSession) – Stella fängt die Rückkehr über stella-auth:// ab */
-    private func signInWithGoogle(email: String? = nil) async {
+    /** Google/Microsoft im Systemfenster (ASWebAuthenticationSession) – Stella fängt die Rückkehr über stella-auth:// ab */
+    private func connect(_ provider: String, email: String? = nil) async {
         struct Body: Encodable { var client = "ios"; var email: String? }
         do {
             struct Start: Decodable { var url: String }
-            let start = try await API.shared.send("POST", "/api/oauth/google/start", body: Body(email: email), as: Start.self)
+            let start = try await API.shared.send("POST", "/api/oauth/\(provider)/start", body: Body(email: email), as: Start.self)
             guard let url = URL(string: start.url) else { return }
             let callback = try await webAuth.authenticate(using: url, callbackURLScheme: "stella-auth")
             let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
             let ok = items.first { $0.name == "ok" }?.value == "1"
-            let text = items.first { $0.name == "message" }?.value ?? (ok ? "Gmail ist verbunden." : "Hat nicht geklappt.")
+            let text = items.first { $0.name == "message" }?.value ?? (ok ? L("settings.mail.connected") : L("settings.mail.failed"))
             show(ok, text)
             await loadAccounts()
             await store.refreshMe()
@@ -388,6 +420,83 @@ struct WebViewBox: UIViewRepresentable {
     }
 }
 
+/// Microsoft-Logo (vier Quadrate) für den Anmelde-Knopf
+struct MicrosoftLogo: View {
+    var body: some View {
+        Grid(horizontalSpacing: 1.5, verticalSpacing: 1.5) {
+            GridRow { Color(hex: 0xF25022); Color(hex: 0x7FBA00) }
+            GridRow { Color(hex: 0x00A4EF); Color(hex: 0xFFB900) }
+        }
+    }
+}
+
+/// „Andere Adresse“: nur die Adresse eintippen – Stella erkennt Google/Microsoft (auch Schul- und Firmendomains)
+/// und lenkt auf die Anmeldung per Klick um; nur wenn es keinen Klick-Weg gibt, fragt sie nach dem Passwort.
+@MainActor
+struct OtherMailSheet: View {
+    var onOAuth: (String, String) -> Void
+    var onICloud: () -> Void
+    var onSaved: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var askPassword = false
+    @State private var unavailable = false
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("name@example.com", text: $email)
+                        .keyboardType(.emailAddress).textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .disabled(askPassword)
+                    if askPassword { SecureField(L("settings.mail.authPassword"), text: $password) }
+                    if let error { Text(error).foregroundStyle(Theme.pinkText).font(.system(size: 14)) }
+                } footer: {
+                    Text(askPassword ? L(unavailable ? "settings.mail.unavailable" : "settings.mail.otherPassword") : L("settings.mail.otherHint"))
+                }
+                Section {
+                    Button { Task { await next() } } label: {
+                        if busy { ProgressView() } else { Text(L(askPassword ? "settings.mail.connect" : "settings.mail.continue")).fontWeight(.semibold) }
+                    }
+                    .disabled(busy || !email.contains("@") || (askPassword && password.isEmpty))
+                }
+            }
+            .navigationTitle(L("settings.mail.other"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } } }
+        }
+    }
+
+    private func next() async {
+        busy = true
+        defer { busy = false }
+        error = nil
+        do {
+            if !askPassword {
+                struct Body: Encodable { var email: String }
+                struct Detected: Decodable { var kind: String; var oauth: Bool }
+                let d = try await API.shared.send("POST", "/api/mail/detect", body: Body(email: email), as: Detected.self)
+                if (d.kind == "google" || d.kind == "microsoft") && d.oauth { onOAuth(d.kind, email); return }
+                if d.kind == "icloud" { onICloud(); return }
+                unavailable = d.kind == "google" || d.kind == "microsoft"
+                askPassword = true
+                return
+            }
+            struct Body: Encodable { var provider = "other"; var user: String; var pass: String }
+            _ = try await API.shared.send("POST", "/api/mail/accounts", body: Body(user: email, pass: password), as: [MailAccount].self)
+            await onSaved()
+            Haptics.success()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
 /// iCloud hat keine Anmeldung für fremde Apps – Schritt für Schritt zum App-Passwort.
 @MainActor
 struct ICloudSheet: View {
@@ -403,30 +512,30 @@ struct ICloudSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    step(1, "App-Passwort erstellen", "Apple erlaubt fremden Apps kein normales Anmelden – dafür gibt es App-Passwörter. Dein Apple-Passwort bleibt geheim.")
+                    step(1, L("settings.mail.appPassword"), L("settings.mail.icloudStep1"))
                     Button { if let u = URL(string: "https://account.apple.com/account/manage") { openURL(u) } } label: {
-                        Label("account.apple.com öffnen", systemImage: "arrow.up.forward.app")
+                        Label("account.apple.com", systemImage: "arrow.up.forward.app")
                     }
-                    step(2, "Anmeldung und Sicherheit → App-spezifische Passwörter", "Auf „+“ tippen, Name „Stella“, dann das Passwort kopieren (xxxx-xxxx-xxxx-xxxx).")
-                    step(3, "Hier einfügen", "Zusammen mit deiner iCloud-Adresse.")
+                    step(2, "account.apple.com", L("settings.mail.icloudStep2"))
+                    step(3, L("settings.mail.connect"), L("settings.mail.icloudStep3"))
                 }
                 Section {
                     TextField("name@icloud.com", text: $email)
                         .keyboardType(.emailAddress).textContentType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("App-Passwort", text: $password)
+                    SecureField(L("settings.mail.appPassword"), text: $password)
                     if let error { Text(error).foregroundStyle(Theme.pinkText).font(.system(size: 14)) }
                 }
                 Section {
                     Button { Task { await save() } } label: {
-                        if busy { ProgressView() } else { Text("Verbinden").fontWeight(.semibold) }
+                        if busy { ProgressView() } else { Text(L("settings.mail.connect")).fontWeight(.semibold) }
                     }
                     .disabled(busy || email.isEmpty || password.count < 8)
                 }
             }
-            .navigationTitle("iCloud-Mail")
+            .navigationTitle(L("settings.mail.icloud"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } } }
         }
     }
 
