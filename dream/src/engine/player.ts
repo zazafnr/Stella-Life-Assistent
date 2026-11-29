@@ -1,4 +1,4 @@
-// First-Person-Steuerung: Maus (Pointer Lock), WASD/Pfeile, Shift = laufen. Kollision mit Gebäuden, Figuren, See und Rand.
+// First-Person-Steuerung: Maus (Pointer Lock), WASD/Pfeile, Shift = laufen, Leertaste = springen. Kollision mit Gebäuden, Figuren, See und Rand.
 import * as THREE from 'three';
 import { ground } from '../world/terrain';
 import { BUILDINGS, BOUNDS, LAKE, rotX, rotZ } from '../world/layout';
@@ -28,6 +28,11 @@ export class Player {
   private pressing = 0;
   private dt = 1 / 60;
   private want = new THREE.Vector3();
+  /** Sprung: senkrechte Geschwindigkeit, ob man in der Luft ist, Landedelle der Kamera */
+  vy = 0;
+  airborne = false;
+  private jumpQueued = 0;
+  private land = 0;
 
   constructor(private camera: THREE.PerspectiveCamera, private dom: HTMLElement) {
     addEventListener('keydown', this.onKey);
@@ -53,7 +58,8 @@ export class Player {
   private onBlur = () => this.keys.clear();
   private onKey = (e: KeyboardEvent) => {
     const k = e.code;
-    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(k)) return;
+    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'].includes(k)) return;
+    if (k === 'Space' && e.type === 'keydown' && !e.repeat) this.jumpQueued = 0.15; // kurz vor der Landung gedrückt zählt auch
     if (e.type === 'keydown') this.keys.add(k); else this.keys.delete(k);
     if (this.enabled) e.preventDefault();
   };
@@ -78,7 +84,8 @@ export class Player {
     }
     this.want.copy(want);
     // weiches Anfahren und Bremsen
-    const a = 1 - Math.exp(-dt * (want.lengthSq() > 0 ? 6 : 9));
+    // in der Luft lenkt man kaum (Schwung bleibt erhalten)
+    const a = 1 - Math.exp(-dt * (this.airborne ? 0.8 : want.lengthSq() > 0 ? 6 : 9));
     this.vel.lerp(want, a);
     const next = this.pos.clone().addScaledVector(this.vel, dt);
     this.collide(next);
@@ -88,14 +95,32 @@ export class Player {
     this.stride += moved / 0.75 * Math.PI; // ein Schritt ≈ 0,75 m
     const deck = this.walkable(this.pos.x, this.pos.z);
     const gy = deck ?? ground(this.pos.x, this.pos.z);
-    this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14);
+    // Springen: etwas leichter als in echt, es ist ja ein Traum (≈ 0,8 m hoch, ≈ 0,9 s in der Luft)
+    const G = 7.5;
+    this.jumpQueued = Math.max(0, this.jumpQueued - dt);
+    if (this.jumpQueued > 0 && !this.airborne && this.enabled && !this.frozen) {
+      this.jumpQueued = 0;
+      this.airborne = true;
+      this.vy = 3.5;
+      this.pos.y = Math.max(this.pos.y, gy);
+    }
+    if (this.airborne) {
+      this.vy -= G * dt;
+      this.pos.y += this.vy * dt;
+      if (this.pos.y <= gy && this.vy < 0) {
+        this.land = Math.min(1, -this.vy / 4.5); // Kamera federt beim Aufkommen kurz ein
+        this.pos.y = gy; this.vy = 0; this.airborne = false;
+      }
+    } else this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 14);
+    this.land = Math.max(0, this.land - dt * 3.2);
+    const dip = Math.sin(Math.min(1, 1 - this.land) * Math.PI) * this.land * 0.09;
 
     // Kopf wippt leicht beim Gehen
-    const target = Math.min(1, this.speed / 2.3);
+    const target = this.airborne ? 0 : Math.min(1, this.speed / 2.3);
     this.bob += (target - this.bob) * Math.min(1, dt * 6);
     const bobY = Math.abs(Math.sin(this.stride)) * 0.045 * this.bob;
     const bobX = Math.sin(this.stride) * 0.018 * this.bob;
-    this.camera.position.set(this.pos.x + Math.cos(this.yaw) * bobX, this.pos.y + EYE + bobY - 0.03 * this.bob, this.pos.z - Math.sin(this.yaw) * bobX);
+    this.camera.position.set(this.pos.x + Math.cos(this.yaw) * bobX, this.pos.y + EYE + bobY - 0.03 * this.bob - dip, this.pos.z - Math.sin(this.yaw) * bobX);
     this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.stride) * 0.004 * this.bob, 'YXZ');
   }
 

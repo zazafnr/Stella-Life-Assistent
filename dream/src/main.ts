@@ -35,15 +35,28 @@ export async function enter(opts: EnterOptions) {
   };
   const ov = createOverlay(() => world?.openPhone(), () => world?.openPhone());
   const lids = new Lids(ov.lids);
+  lids.draw(1); // Augen offen, solange man noch die Website sieht
   installTitleCss();
-
-  // 1) Einschlafen: Seite wird unscharf und hell, Weiß blendet auf
-  const sleep = opts.fast ? Promise.resolve() : tween(2400, (t) => { ov.white.style.opacity = String(t); blurPage(t); }, ease.inOut);
-  ov.load.style.opacity = '0';
-  setTimeout(() => { ov.load.style.opacity = '1'; }, 1800);
   history.pushState({ dream: true }, '', '#dream');
 
-  // 2) Laden, während es weiß ist
+  let shown = Promise.resolve(); // Mindestdauer des Ladebildschirms, damit man ihn auch genießen kann
+  if (!opts.fast) {
+    ov.canvas.style.visibility = 'hidden';
+    // 1) Einschlafen: die Website verschwimmt etwas …
+    await tween(1500, (t) => blurPage(t * 0.5, 0.12), ease.inOut);
+    await wait(250);
+    // … die Augen werden schwer: fallen zu, gehen kurz noch einmal auf, dann zu
+    await tween(900, (t) => lids.draw(1 - t * 0.6), ease.inOut);
+    await tween(450, (t) => lids.draw(0.4 + t * 0.22), ease.out);
+    await tween(1000, (t) => lids.draw(0.62 * (1 - t)), ease.in);
+    await wait(350);
+    // 2) Der Traum beginnt: Nachthimmel mit Wolken und Sternschnuppen, „Starting to sleep“
+    ov.sleep.start();
+    await tween(1400, (t) => { ov.sleep.el.style.opacity = String(t); }, ease.inOut);
+    shown = wait(4500);
+  }
+
+  // Laden, während der Ladebildschirm läuft
   const gfx = createGfx(ov.canvas);
   const loader = new THREE.TextureLoader();
   const tex = (name: string, srgb = true) => { const t = loader.load(`${base}/tex/${name}.webp`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -82,7 +95,7 @@ export async function enter(opts: EnterOptions) {
   player.update(0);
   gfx.renderer.compile(gfx.scene, gfx.camera);
   world.start();
-  await sleep;
+  await shown;
   if (opts.fast) { ov.white.style.display = 'none'; ov.load.style.opacity = '0'; lids.draw(1); ov.hud.style.opacity = '1'; player.enabled = true; world.audio.fadeIn(1); }
   else await wake();
 
@@ -91,9 +104,10 @@ export async function enter(opts: EnterOptions) {
     await wait(400);
     // 3) Aufwachen: Augen zu (dunkel-warm), Weiß weg, Lider öffnen sich langsam, Bild noch verschwommen
     lids.draw(0);
+    ov.canvas.style.visibility = '';
     ov.load.style.opacity = '0';
-    await tween(1600, (t) => { ov.white.style.opacity = String(1 - t); }, ease.inOut);
-    ov.white.style.display = 'none';
+    await tween(1800, (t) => { ov.sleep.el.style.opacity = String(1 - t); }, ease.inOut);
+    ov.sleep.stop();
     const blur = (px: number) => { ov.canvas.style.filter = px > 0.05 ? `blur(${px.toFixed(2)}px) saturate(${(1 - px / 60).toFixed(2)}) brightness(${(1 + px / 50).toFixed(2)})` : ''; };
     blur(22);
     w.audio.fadeIn(6);

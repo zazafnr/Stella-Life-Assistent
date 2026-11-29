@@ -68,11 +68,11 @@ export class Lids {
   }
 }
 
-/** Die Website hinter dem Traum weichzeichnen und aufhellen (beim Einschlafen). */
-export function blurPage(amount: number) {
+/** Die Website hinter dem Traum weichzeichnen und aufhellen (beim Einschlafen). `bright` = wie stark sie dabei heller wird. */
+export function blurPage(amount: number, bright = 0.6) {
   for (const el of Array.from(document.body.children) as HTMLElement[]) {
     if (el.id === 'dream-root' || el.tagName === 'SCRIPT') continue;
-    el.style.filter = amount > 0 ? `blur(${(amount * 14).toFixed(1)}px) brightness(${(1 + amount * 0.6).toFixed(2)})` : '';
+    el.style.filter = amount > 0 ? `blur(${(amount * 14).toFixed(1)}px) brightness(${(1 + amount * bright).toFixed(2)})` : '';
     el.style.transition = 'none';
   }
 }

@@ -13,6 +13,8 @@ const CSS = `
 .d-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;font:500 11.5px Geist,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .d-app i{display:grid;place-items:center;width:62px;height:62px;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.18);font-style:normal}
 .d-app i svg{width:32px;height:32px}
+.d-app i.logo{background:none;overflow:hidden}
+.d-app i.logo img{width:100%;height:100%;display:block}
 .d-app:hover i{transform:scale(1.05)} .d-app:active i{transform:scale(.94)}
 .d-app.shake i{animation:dshake .4s}
 @keyframes dshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
@@ -32,8 +34,6 @@ const CSS = `
 `;
 
 const ICON = {
-  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.35 6.75H21.5l-5.8 4.4 2.2 6.85L12 16.3l-5.9 4.2 2.2-6.85-5.8-4.4h7.15z"/></svg>',
-  cap: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l11 6 9-4.9V17h2V9L12 3zm-6 9.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.8l-6 3.3-6-3.3z"/></svg>',
   arrow: '<svg viewBox="0 0 32 32" fill="currentColor"><rect x="10" y="5" width="18" height="5" rx="2.5"/><rect x="4" y="13.5" width="18" height="5" rx="2.5"/><rect x="10" y="22" width="18" height="5" rx="2.5"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="#ffe27a"><circle cx="12" cy="12" r="5"/><g stroke="#ffe27a" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
@@ -49,6 +49,11 @@ const ICON = {
   web: '<svg viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><text x="12" y="9" text-anchor="middle" font-size="5" fill="#e33" font-family="system-ui" font-weight="700">FRI</text><text x="12" y="19.5" text-anchor="middle" font-size="11" fill="#111" font-family="system-ui">12</text></svg>',
 };
+
+/** Das echte App-Logo (wie web/public/icon.svg): Himmel, Wolken, rosa Stern mit Schweif. Students mit lila Himmel. */
+const logo = (top: string, bottom: string) => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB3CF"/><stop offset="1" stop-color="#FF6FA8"/></linearGradient><linearGradient id="l" x1="84" y1="150" x2="214" y2="218" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF" stop-opacity="0"/><stop offset="1" stop-color="#FFF" stop-opacity=".95"/></linearGradient></defs><rect width="512" height="512" fill="url(#s)"/><g fill="#FFF"><ellipse cx="150" cy="392" rx="96" ry="40"/><circle cx="130" cy="366" r="44"/><circle cx="186" cy="356" r="56"/></g><g fill="#FFF" opacity=".8"><ellipse cx="396" cy="414" rx="72" ry="28"/><circle cx="406" cy="392" r="36"/></g><path d="M84 150 L214 218" stroke="url(#l)" stroke-width="12" stroke-linecap="round"/><path d="M290 96c9 76 50 117 126 126-76 9-117 50-126 126-9-76-50-117-126-126 76-9 117-50 126-126z" fill="url(#t)"/></svg>`);
+const LOGO = { life: logo('#9CCBFF', '#E9F3FF'), students: logo('#9EA0FF', '#E8E8FF') };
 
 type App = { id: string; name: string; icon: string; bg: string; color?: string };
 
@@ -73,10 +78,10 @@ export class Phone {
       { id: 'calendar', name: 'Calendar', icon: ICON.cal, bg: '#fff' },
       { id: 'clock', name: 'Clock', icon: ICON.clock, bg: '#111' },
       { id: 'health', name: 'Health', icon: ICON.heart, bg: '#fff' },
-      { id: 'students', name: 'Stella Students', icon: ICON.cap, bg: 'linear-gradient(150deg,#b69cff,#6a3df0)', color: '#fff' },
+      { id: 'students', name: 'Stella Students', icon: `<img src="${LOGO.students}" alt="">`, bg: 'logo' },
       { id: 'settings', name: 'Settings', icon: ICON.gear, bg: 'linear-gradient(160deg,#e6e6ea,#b8b8c0)' },
       { id: 'get', name: 'Get Stella', icon: ICON.arrow, bg: 'linear-gradient(160deg,#ffffff,#e9e6f2)', color: '#111' },
-      { id: 'stella', name: 'Stella', icon: ICON.star, bg: 'linear-gradient(150deg,#2a1d3e,#120d1c)', color: '#ff8cc0' },
+      { id: 'stella', name: 'Stella', icon: `<img src="${LOGO.life}" alt="">`, bg: 'logo' },
     ];
     // Stella nicht ganz vorne: man soll sie suchen
     const order = o.edition === 'students'
@@ -88,7 +93,7 @@ export class Phone {
       { id: 'messages', name: 'Messages', icon: ICON.msg, bg: 'linear-gradient(160deg,#5fe07a,#27b14a)' },
       { id: 'music2', name: 'Music', icon: ICON.music, bg: 'linear-gradient(160deg,#ff6b8b,#f72e5c)' },
     ];
-    const btn = (a: App) => `<button class="d-app" data-app="${a.id}" aria-label="${a.name}"><i style="background:${a.bg};color:${a.color ?? '#fff'}">${a.icon}</i><span>${a.name}</span></button>`;
+    const btn = (a: App) => `<button class="d-app" data-app="${a.id}" aria-label="${a.name}">${a.bg === 'logo' ? `<i class="logo">${a.icon}</i>` : `<i style="background:${a.bg};color:${a.color ?? '#fff'}">${a.icon}</i>`}<span>${a.name}</span></button>`;
     this.wrap.className = 'd-phone-wrap';
     this.wrap.innerHTML = `
       <div class="d-phone" role="dialog" aria-label="Your phone">
