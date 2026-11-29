@@ -67,7 +67,7 @@ export async function enter(opts: EnterOptions) {
   const sky = createSky(gfx.scene, gfx.renderer);
   gfx.scene.add(await createTerrain(fields, tex));
   ov.setProgress(0.5);
-  const grass = createGrass(fields, 260_000, 46);
+  const grass = createGrass(fields, 360_000, 40);
   gfx.scene.add(grass.mesh);
   gfx.scene.add(createWater(sky.sunDir, true));
   const trees = createTrees();
@@ -81,7 +81,7 @@ export async function enter(opts: EnterOptions) {
   gfx.onQuality = (q) => {
     const size = q === 'high' ? 4096 : 2048;
     if (sky.sun.shadow.mapSize.x !== size) { sky.sun.shadow.mapSize.set(size, size); sky.sun.shadow.map?.dispose(); (sky.sun.shadow as { map: unknown }).map = null; }
-    (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 110_000 : q === 'medium' ? 180_000 : 260_000;
+    (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 120_000 : q === 'medium' ? 220_000 : 360_000;
   };
   if (/[?&]q=(low|medium|high)/.test(location.search)) gfx.setQuality(location.search.match(/[?&]q=(low|medium|high)/)![1] as 'low');
 

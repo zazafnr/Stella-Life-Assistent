@@ -81,7 +81,11 @@ export class World {
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.onResize);
     document.addEventListener('pointerlockchange', this.onLock);
+    // Bühnengröße kann sich auch ohne Fenster-Resize ändern (Rahmen, Hintergrund-Tab): direkt beobachten
+    this.ro = new ResizeObserver(() => this.onResize());
+    this.ro.observe(ov.canvas);
   }
+  private ro: ResizeObserver;
 
   private onKey = (e: KeyboardEvent) => {
     if (!this.running) return;
@@ -358,6 +362,7 @@ export class World {
     cancelAnimationFrame(this.raf);
     removeEventListener('keydown', this.onKey);
     removeEventListener('resize', this.onResize);
+    this.ro.disconnect();
     document.removeEventListener('pointerlockchange', this.onLock);
     this.director.dispose();
     this.phone.dispose();

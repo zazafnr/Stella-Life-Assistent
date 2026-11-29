@@ -30,6 +30,7 @@ export class Lids {
     this.resize();
   }
   resize() {
+    if (innerWidth < 2 || innerHeight < 2) return;
     const dpr = Math.min(devicePixelRatio, 1.5);
     this.canvas.width = Math.round(innerWidth * dpr);
     this.canvas.height = Math.round(innerHeight * dpr);

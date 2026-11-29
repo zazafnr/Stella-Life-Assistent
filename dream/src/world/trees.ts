@@ -1,7 +1,7 @@
 // Bäume mit ez-tree (MIT, prozedural): einige Varianten erzeugen, dann als InstancedMesh verteilen (Park, Gärten, Campus, Waldrand).
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
-import { surfaceAt, LAKE, BUILDINGS, OUTER, rotX, rotZ, BOUNDS, SPOTS, PATHS, distToPolyline } from './layout';
+import { surfaceAt, LAKE, BUILDINGS, OUTER, rotX, rotZ, BOUNDS, SPOTS, PATHS, STARTS, distToPolyline } from './layout';
 import { ground } from './terrain';
 import type { Collider } from '../engine/player';
 
@@ -26,6 +26,7 @@ export const STREET_TREES: { x: number; z: number }[] = (() => {
   const out: { x: number; z: number }[] = [];
   const clear = (x: number, z: number) => {
     for (const sp of Object.values(SPOTS)) if (Math.hypot(sp.x - x, sp.z - z) < 6) return false;
+    for (const st of Object.values(STARTS)) if (Math.hypot(st.x - x, st.z - z) < 16) return false; // erster Blick frei
     for (const b of BUILDINGS) {
       const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
       if (Math.abs(lx) < b.w / 2 + 3 && Math.abs(lz) < b.d / 2 + 3) return false;

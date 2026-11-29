@@ -11,7 +11,7 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
   // ein Halm: 4 Segmente, oben spitz
   const seg = 4, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= seg; i++) {
-    const t = i / seg, w = 0.016 * (1 - t * 0.9);
+    const t = i / seg, w = 0.021 * (1 - t * 0.85);
     pos.push(-w, t, 0, w, t, 0);
     uv.push(0, t, 1, t);
   }
@@ -40,7 +40,7 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
     uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSide: { value: side },
     uH: { value: hTex }, uM: { value: mTex }, uExt: { value: ext },
   };
-  const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.82, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0, envMapIntensity: 0.3 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -60,7 +60,8 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
         float keep = step(aOff.z, dens * fade * 1.05);
         float h = texture2D(uH, muv).r;
         float rot = aOff.w * 6.2831;
-        float tall = mix(0.11, 0.26, gh(floor(base*0.7))) * mix(0.75, 1.2, fract(aOff.w*7.31)) * keep;
+        // gepflegter Rasen 2126: kurz und gleichmäßig dicht
+        float tall = mix(0.075, 0.14, gh(floor(base*0.7))) * mix(0.8, 1.15, fract(aOff.w*7.31)) * keep;
         vec3 transformed = vec3(position.x, position.y * tall, 0.0);
         float c = cos(rot), s = sin(rot);
         transformed.xz = mat2(c, -s, s, c) * transformed.xz;

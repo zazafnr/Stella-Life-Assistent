@@ -70,6 +70,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
     },
     resize() {
       const { w, h } = size();
+      if (w < 2 || h < 2) return; // Fenster kurz ohne Größe (Tab im Hintergrund): später erneut
       renderer.setSize(w, h, false);
       composer.setSize(w, h);
       camera.aspect = w / h;
