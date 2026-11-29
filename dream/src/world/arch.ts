@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type Part = 'glass' | 'white' | 'metal' | 'wood' | 'leaf' | 'warm' | 'cool' | 'rail' | 'dark' | 'solar';
+export type Part = 'glass' | 'shop' | 'white' | 'metal' | 'wood' | 'leaf' | 'warm' | 'cool' | 'rail' | 'dark' | 'solar';
 export type Parts = Record<Part, THREE.BufferGeometry[]>;
-export const PARTS: Part[] = ['glass', 'white', 'metal', 'wood', 'leaf', 'warm', 'cool', 'rail', 'dark', 'solar'];
+export const PARTS: Part[] = ['glass', 'shop', 'white', 'metal', 'wood', 'leaf', 'warm', 'cool', 'rail', 'dark', 'solar'];
 export const emptyParts = (): Parts => Object.fromEntries(PARTS.map((k) => [k, []])) as unknown as Parts;
 
 export function rng(seed: number) { seed = Math.abs(Math.floor(seed)) % 2147483647 || 1; return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
@@ -15,8 +15,10 @@ export const seedOf = (s: string) => s.split('').reduce((a, c) => (a * 31 + c.ch
  * Glas mit Fensterraster: Pfosten, Brüstungsbänder je Geschoss, leicht unterschiedlich spiegelnde Scheiben, vereinzelt warm
  * beleuchtete Räume. Geschosshöhe und Sockelhöhe kommen je Gebäude über das Attribut aArch (Sockel-y, Geschosshöhe).
  */
-function glassMaterial(): THREE.MeshPhysicalMaterial {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x1b4a72, metalness: 0.72, roughness: 0.05, envMapIntensity: 2.1, clearcoat: 0.8, clearcoatRoughness: 0.04 });
+function glassMaterial(shop = false): THREE.MeshPhysicalMaterial {
+  const m = shop
+    ? new THREE.MeshPhysicalMaterial({ color: 0x2a2620, metalness: 0.4, roughness: 0.05, envMapIntensity: 1.0, clearcoat: 0.8, clearcoatRoughness: 0.03 })
+    : new THREE.MeshPhysicalMaterial({ color: 0x1b4a72, metalness: 0.72, roughness: 0.05, envMapIntensity: 2.1, clearcoat: 0.8, clearcoatRoughness: 0.04 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aArch;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec2 vArch;')
@@ -44,15 +46,19 @@ float gFrame; float gRnd; float gSide;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.03 + 0.05 * gRnd, 0.35, gFrame);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.8, gFrame);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(1.0, 0.82, 0.58) * smoothstep(0.9, 1.0, gRnd) * (1.0 - gFrame) * gSide * 0.25;`);
+totalEmissiveRadiance += ${shop
+  ? 'vec3(1.0, 0.72, 0.42) * (0.015 + 0.07 * gRnd * gRnd + 0.9 * smoothstep(0.8, 0.9, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))) * (1.0 - smoothstep(0.9, 0.96, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))))) * (1.0 - gFrame) * gSide'
+  : 'vec3(1.0, 0.82, 0.58) * smoothstep(0.9, 1.0, gRnd) * (1.0 - gFrame) * gSide * 0.25'};`);
   };
-  m.customProgramCacheKey = () => 'haven-glass';
+  m.customProgramCacheKey = () => (shop ? 'haven-shop' : 'haven-glass');
   return m;
 }
 
 export function makeMaterials(): Record<Part, THREE.Material> {
   return {
     glass: glassMaterial(),
+    // Schaufenster im Erdgeschoss: warm beleuchtete Innenräume hinter spiegelndem Glas (wie im Zielbild)
+    shop: glassMaterial(true),
     white: new THREE.MeshPhysicalMaterial({ color: 0xf2f1ee, roughness: 0.32, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.3 }),
     wood: new THREE.MeshStandardMaterial({ color: 0xc08a5a, roughness: 0.58, metalness: 0 }),
@@ -205,7 +211,7 @@ export function terrace(parts: Parts, o: TerraceOpts, rnd: () => number): { top:
     const inset = f === 0 && o.shopFront ? 0.9 : 1.6;
     const core = slab(w - inset * 2, d - inset * 2, fh - 0.55, Math.max(0.3, R - inset), y, 0.02, 10);
     core.translate(0, 0, cz);
-    parts.glass.push(core);
+    (f === 0 && o.shopFront ? parts.shop : parts.glass).push(core);
     const plate = slab(w, d, 0.6, R, y + fh - 0.6, 0.24, 10); plate.translate(0, 0, cz); parts.white.push(plate);
     const strip = ring(w - 0.24, d - 0.24, Math.max(0.2, R - 0.12), 0.14, 0.06, y + fh - 0.66, 10); strip.translate(0, 0, cz); parts[o.light ?? 'warm'].push(strip);
     if (o.detail === 0) continue;
@@ -314,7 +320,7 @@ export function place(all: Map<string, THREE.BufferGeometry[]>, parts: Parts, m:
     const n = (gg.attributes.position as THREE.BufferAttribute).count;
     if (!gg.attributes.uv) gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     if (k === 'leaf') { if (!gg.attributes.color) tint(gg, 0x4f8f3a, 0); } else if (gg.attributes.color) gg.deleteAttribute('color');
-    if (k === 'glass') { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = baseY; a[i * 2 + 1] = fh; } gg.setAttribute('aArch', new THREE.BufferAttribute(a, 2)); }
+    if (k === 'glass' || k === 'shop') { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = baseY; a[i * 2 + 1] = fh; } gg.setAttribute('aArch', new THREE.BufferAttribute(a, 2)); }
     gg.applyMatrix4(m);
     const id = `${k}|${key}`;
     let list = all.get(id); if (!list) all.set(id, (list = []));
