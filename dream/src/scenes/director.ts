@@ -59,7 +59,12 @@ export class Director {
     }
     const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
     const scale = Math.max(0.75, Math.min(1.15, 3.2 / Math.max(1, best.distToPlayer)));
-    const x = Math.min(w - 170 * scale, sx + 70), y = Math.max(10, Math.min(h - 330 * scale, sy - 150 * scale));
+    // seitlich neben den Körper (Pixel je Meter in dieser Entfernung), auf der Seite mit mehr Platz
+    const pxm = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(0.5, wp.distanceTo(this.camera.position)));
+    const off = 0.42 * pxm + 24;
+    const right = sx < w * 0.62;
+    const x = right ? Math.min(w - 160 * scale, sx + off) : Math.max(10, sx - off - 150 * scale);
+    const y = Math.max(10, Math.min(h - 330 * scale, sy - 160 * scale));
     this.peek.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(${scale.toFixed(3)})`;
     this.peek.style.transformOrigin = '0 0';
     this.peek.style.opacity = String(Math.max(0, Math.min(1, (6.5 - best.distToPlayer) / 1.5)));

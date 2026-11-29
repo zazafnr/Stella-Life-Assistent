@@ -195,8 +195,10 @@ export class Rig {
       }
       // kleine Gesten beim Sprechen
       if (this.talk > 0.05 && side === -1 && pose !== 'jog') {
-        const gx = Math.sin(t * 2.1) * 0.25 * this.gesture;
-        this.aim(fore, hand, bd(side * 0.15 + gx, -0.1, 1), 0.55 * this.gesture);
+        // dezente Geste: Unterarm leicht nach vorn-oben, Oberarm bleibt am Körper
+        const gx = Math.sin(t * 2.1) * 0.12 * this.gesture;
+        this.aim(up, fore, bd(side * 0.12, -0.97, 0.18), 0.6 * this.gesture);
+        this.aim(fore, hand, bd(side * 0.1 + gx, -0.35, 0.95), 0.45 * this.gesture);
       }
       if (isPhoneArm) {
         // Handy vor die Brust, Unterarm schräg nach oben
