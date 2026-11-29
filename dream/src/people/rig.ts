@@ -167,9 +167,16 @@ export class Rig {
     }
     // Becken: wippen beim Gehen, sinken beim Sitzen
     const bob = pose === 'walk' ? Math.abs(Math.cos(phase)) * 1.6 : pose === 'jog' ? Math.abs(Math.cos(phase)) * 3.5 : 0;
-    // Bip01 arbeitet in cm unter einer Wurzel mit Skalierung 0,01 → Becken in Knochen-Einheiten verschieben
-    if (pose === 'sit' || pose === 'wheel') this.bones.pelvis.position.y = pelvisY - 0;
-    else this.bones.pelvis.position.y = pelvisY + bob - 1.0;
+    // Becken in Weltmetern verschieben (Rocketbox: cm unter Wurzel 0,01; MPFB: Meter) → in den Raum des Elternknochens umrechnen
+    void pelvisY;
+    const dy = pose === 'sit' || pose === 'wheel' ? 0 : (bob - 1.0) * 0.01;
+    if (dy !== 0) {
+      const par = this.bones.pelvis.parent!;
+      const s = par.getWorldScale(_v).y / this.root.getWorldScale(_v2).y; // Elternmaßstab relativ zur Figur
+      _q.copy(par.getWorldQuaternion(_q)).invert();
+      const off = _v.set(0, dy / s, 0).applyQuaternion(_q2.copy(this.root.getWorldQuaternion(_q2))).applyQuaternion(_q);
+      this.bones.pelvis.position.add(off);
+    }
 
     // ── Oberkörper ──
     const lean = pose === 'jog' ? 0.12 : pose === 'walk' ? 0.04 : pose === 'lean' ? -0.05 : 0;
@@ -241,5 +248,6 @@ export class Rig {
   }
 
   handBone(): THREE.Bone { return this.bones.rHand; }
+  fingerBone(): THREE.Bone { return this.bones.rFing; }
   headBone(): THREE.Bone { return this.bones.head; }
 }

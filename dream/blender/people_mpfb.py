@@ -1,0 +1,276 @@
+"""Menschen für „Haven, 2126“ mit MPFB (MakeHuman Plugin for Blender, Assets CC0) – headless in Blender erzeugt, als GLB exportiert.
+
+    blender -b -P dream/blender/people_mpfb.py -- <ausgabe-ordner> [nur-diese-id ...]
+
+Voraussetzung: MPFB-Extension installiert und das Paket makehuman_system_assets_cc0.zip über MPFB geladen (mpfb.load_pack).
+Jede Figur: Körper (Proxy, niedrigere Auflösung), Haut, Augen, Brauen, Wimpern, Haare, Kleidung, Schuhe, Spiel-Skelett.
+Die Knochen werden auf die Rocketbox-Namen (Bip01_…) umbenannt, damit dream/src/people/rig.ts unverändert funktioniert.
+"""
+import bpy, sys, os, math, json
+
+OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.join(os.environ.get('TEMP', '/tmp'), 'mpfb-out')
+ONLY = [a for a in sys.argv[sys.argv.index('--') + 2:] if not a.startswith('--')] if '--' in sys.argv else []
+
+from bl_ext.user_default.mpfb.services.humanservice import HumanService
+from bl_ext.user_default.mpfb.services.assetservice import AssetService
+from bl_ext.user_default.mpfb.services.objectservice import ObjectService
+from bl_ext.user_default.mpfb.services.exportservice import ExportService
+
+DATA = AssetService.get_user_data_dir() if hasattr(AssetService, 'get_user_data_dir') else None
+
+# Spiel-Skelett (MPFB game_engine) → Rocketbox-Namen, die rig.ts erwartet
+RENAME = {
+    'pelvis': 'Bip01_Pelvis', 'spine_01': 'Bip01_Spine', 'spine_02': 'Bip01_Spine1', 'spine_03': 'Bip01_Spine2', 'neck_01': 'Bip01_Neck', 'head': 'Bip01_Head',
+    'clavicle_l': 'Bip01_L_Clavicle', 'upperarm_l': 'Bip01_L_UpperArm', 'lowerarm_l': 'Bip01_L_Forearm', 'hand_l': 'Bip01_L_Hand', 'middle_01_l': 'Bip01_L_Finger2',
+    'clavicle_r': 'Bip01_R_Clavicle', 'upperarm_r': 'Bip01_R_UpperArm', 'lowerarm_r': 'Bip01_R_Forearm', 'hand_r': 'Bip01_R_Hand', 'middle_01_r': 'Bip01_R_Finger2',
+    'thigh_l': 'Bip01_L_Thigh', 'calf_l': 'Bip01_L_Calf', 'foot_l': 'Bip01_L_Foot', 'ball_l': 'Bip01_L_Toe0',
+    'thigh_r': 'Bip01_R_Thigh', 'calf_r': 'Bip01_R_Calf', 'foot_r': 'Bip01_R_Foot', 'ball_r': 'Bip01_R_Toe0',
+}
+
+# Besetzung: id → Aussehen (gender 0=w 1=m, age 0..1 mit 0.5 ≈ 25 J., 1 ≈ 90 J., Herkunft afr/asi/kauk), Haut, Haare (+Farbe),
+# Kleidung (Aufdrucke werden beim Umfärben geglättet), Farben: (hell/Oberteil, dunkel/Hose) im ruhigen Stil 2126
+C = dict(white='#f2f1ee', cream='#ece4d6', sand='#cbb89b', stone='#9a948a', grey='#c9ccd1', graphite='#363a40', navy='#2a3a55',
+         sage='#8fa58f', mist='#dde6ee', black='#1d1f23', clay='#b9876a', olive='#6b7353')
+H = dict(black='#1b1714', dark='#3a2a20', brown='#5a3f2c', auburn='#7a3a24', blond='#b89a6a', grey='#a9a6a2', silver='#d2d0cc')
+PEOPLE = {
+    'h-amani': dict(gender=0.0, age=0.5, muscle=0.6, weight=0.42, height=0.6, race=(1, 0, 0), skin='young_african_female', hair='ponytail01', hc='black', brows='eyebrow002', clothes=[('female_sportsuit01', 'white', 'graphite'), ('shoes05', None, None)]),
+    'h-lukas': dict(gender=1.0, age=0.52, muscle=0.55, weight=0.5, height=0.6, race=(0, 0, 1), skin='young_caucasian_male', hair='short02', hc='brown', brows='eyebrow004', clothes=[('male_casualsuit06', 'white', 'sand', 'jeans'), ('shoes05', None, None)]),
+    'h-kenji': dict(gender=1.0, age=0.7, muscle=0.5, weight=0.55, height=0.5, race=(0, 1, 0), skin='middleage_asian_male', hair='short01', hc='black', brows='eyebrow006', clothes=[('male_casualsuit01', 'grey', 'graphite', 'mono'), ('shoes03', None, None)]),
+    'h-mei': dict(gender=0.0, age=0.48, muscle=0.45, weight=0.4, height=0.45, race=(0, 1, 0), skin='young_asian_female', hair='long01', hc='black', brows='eyebrow001', clothes=[('male_casualsuit06', 'sage', 'stone', 'jeans'), ('shoes05', None, None)]),
+    'h-kofi': dict(gender=1.0, age=0.68, muscle=0.6, weight=0.55, height=0.65, race=(1, 0, 0), skin='middleage_african_male', hair='short04', hc='black', brows='eyebrow007', clothes=[('male_casualsuit05', 'sand', 'graphite'), ('shoes04', None, None)]),
+    'h-ruth': dict(gender=0.0, age=0.88, muscle=0.35, weight=0.5, height=0.4, race=(0, 0, 1), skin='old_caucasian_female', hair='bob01', hc='silver', brows='eyebrow003', clothes=[('female_elegantsuit01', 'white', 'mist'), ('shoes03', None, None)]),
+    'h-lena': dict(gender=0.0, age=0.5, muscle=0.5, weight=0.45, height=0.55, race=(0, 0, 1), skin='young_caucasian_female', hair='braid01', hc='blond', brows='eyebrow001', clothes=[('female_sportsuit01', 'sage', 'graphite'), ('shoes05', None, None)]),
+    'h-tayo': dict(gender=1.0, age=0.5, muscle=0.6, weight=0.45, height=0.7, race=(1, 0, 0), skin='young_african_male', hair='afro01', hc='black', brows='eyebrow005', clothes=[('male_casualsuit01', 'mist', 'navy', 'mono'), ('shoes06', None, None)]),
+    'h-sofia': dict(gender=0.0, age=0.7, muscle=0.45, weight=0.5, height=0.5, race=(0.2, 0, 0.8), skin='middleage_caucasian_female', hair='bob02', hc='auburn', brows='eyebrow002', clothes=[('female_elegantsuit01', 'sand', 'white'), ('shoes04', None, None)]),
+    'h-hiro': dict(gender=1.0, age=0.9, muscle=0.4, weight=0.45, height=0.4, race=(0, 1, 0), skin='old_asian_male', hair='short03', hc='grey', brows='eyebrow008', clothes=[('male_casualsuit03', 'white', 'grey'), ('shoes03', None, None)]),
+}
+
+
+def hex_lin(h):
+    h = h.lstrip('#'); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return [((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c]
+
+
+def base_image(obj):
+    for m in obj.data.materials:
+        if not m or not m.use_nodes: continue
+        for n in m.node_tree.nodes:
+            if n.type == 'TEX_IMAGE' and n.image and any(l.to_socket.name == 'Base Color' for l in m.node_tree.links if l.from_node == n):
+                return n.image
+    return None
+
+
+def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
+    """Kleidung auf zwei ruhige Farben umfärben: Pixel in zwei Gruppen (hell/dunkel), Schattierung aus der Helligkeit relativ
+    zur Gruppe und aus der AO-Textur. Bunte Aufdrucke (Logos) werden geglättet."""
+    import numpy as np
+    img = base_image(obj)
+    if img is None: return
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    rgb = px[..., :3]
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+    valid = px[..., 3] > 0.5
+    # Gruppen auf einer weichgezeichneten, verkleinerten Fassung bilden (kleine Flecken/Aufdrucke verschwinden, Kleidungsstücke bleiben)
+    f = 8
+    hs, ws = h // f, w // f
+    small = rgb[:hs * f, :ws * f].reshape(hs, f, ws, f, 3).mean((1, 3))
+    k = 3
+    pad = np.pad(small, ((k, k), (k, k), (0, 0)), mode='edge')
+    cs = pad.cumsum(0).cumsum(1)
+    cs = np.pad(cs, ((1, 0), (1, 0), (0, 0)))
+    n = 2 * k + 1
+    blur = (cs[n:, n:] - cs[:-n, n:] - cs[n:, :-n] + cs[:-n, :-n]) / (n * n)
+    flat = blur.reshape(-1, 3)
+    cent = flat[np.linspace(0, len(flat) - 1, 3).astype(int)].copy()
+    order = np.argsort(flat @ np.array([0.2126, 0.7152, 0.0722]))
+    cent = flat[order[[len(order) // 10, len(order) // 2, len(order) * 9 // 10]]].copy()
+    for _ in range(12):
+        dist = ((flat[:, None, :] - cent[None]) ** 2).sum(-1)
+        lbl = dist.argmin(1)
+        for j in range(3):
+            if (lbl == j).any(): cent[j] = flat[lbl == j].mean(0)
+    clum = cent @ np.array([0.2126, 0.7152, 0.0722])
+    darkest = int(np.argmin(clum))
+    # Gruppen gleichen Farbtons gehören zum selben Stoff (dunkle und ausgewaschene Jeans): zur dunklen Gruppe zählen
+    chroma = cent / np.maximum(cent.sum(1, keepdims=True), 1e-4)
+    dark_set = {darkest}
+    for j in range(3):
+        if j == darkest: continue
+        score = np.abs(chroma[j] - chroma[darkest]).sum() * 2 + abs(math.log(max(clum[j], 1e-3) / max(clum[darkest], 1e-3))) * 0.3
+        if score < 0.45 and clum[j] < 0.35: dark_set.add(j)
+    small_lab = (~np.isin(lbl, list(dark_set))).reshape(hs, ws)
+    lab = np.zeros((h, w), dtype=bool)
+    lab[:hs * f, :ws * f] = np.repeat(np.repeat(small_lab, f, 0), f, 1)
+    c0 = lum[valid & ~lab].mean() if (valid & ~lab).any() else 0.1
+    c1 = lum[valid & lab].mean() if (valid & lab).any() else 0.5
+    logo = sat > np.percentile(sat[valid], 85) + 0.1
+    ref = np.where(lab, c1, c0)
+    shade = np.clip((lum / np.maximum(ref, 1e-3)) ** 0.35, 0.78, 1.1)  # sanft: keine hellen Abnutzungsflecken
+    shade[logo] = 1.0
+    if ao_path and os.path.exists(ao_path):
+        ao = bpy.data.images.load(ao_path)
+        if tuple(ao.size) == (w, h):
+            a = np.array(ao.pixels[:], dtype=np.float32).reshape(h, w, 4)[..., 0]
+            shade *= 0.7 + 0.3 * a
+    if mode == 'mono':
+        lab[:] = True; light = dark
+        shade = np.clip((lum / max(lum[valid].mean(), 1e-3)) ** 0.35, 0.78, 1.1)
+    col = np.where(lab[..., None], np.array(hex_lin(C[light]), dtype=np.float32), np.array(hex_lin(C[dark]), dtype=np.float32))
+    new = np.clip(col * shade[..., None], 0, 1)
+    if mode == 'jeans':
+        # Denim bleibt Denim (leicht entsättigt), nur das Oberteil wird umgefärbt
+        smallsat = (blur.max(-1) - blur.min(-1)) / np.maximum(blur.max(-1), 1e-4)
+        bluish = ((blur[..., 2] > blur[..., 0] * 1.25) & (smallsat > 0.2))
+        # ausgewaschene Stellen liegen inmitten von Denim: Maske ausdehnen und Löcher darin schließen
+        for _ in range(3):
+            g = bluish.copy()
+            g[1:] |= bluish[:-1]; g[:-1] |= bluish[1:]; g[:, 1:] |= bluish[:, :-1]; g[:, :-1] |= bluish[:, 1:]
+            bluish = g
+        for _ in range(2):
+            g = bluish.copy()
+            g[1:] &= bluish[:-1]; g[:-1] &= bluish[1:]; g[:, 1:] &= bluish[:, :-1]; g[:, :-1] &= bluish[:, 1:]
+            bluish = g
+        denim = np.zeros((h, w), dtype=bool)
+        denim[:hs * f, :ws * f] = np.repeat(np.repeat(bluish, f, 0), f, 1)
+        grey = lum[..., None]
+        keep = np.clip(rgb * 0.8 + grey * 0.2, 0, 1)
+        new = np.where(denim[..., None], keep, np.clip(np.array(hex_lin(C[light]), dtype=np.float32) * np.clip((lum / max(lum[valid & ~denim].mean() if (valid & ~denim).any() else 0.5, 1e-3)) ** 0.35, 0.8, 1.1)[..., None], 0, 1))
+    px[..., :3] = new
+    img.pixels[:] = px.ravel()
+    img.pack()
+
+
+def restyle_hair(obj, color):
+    import numpy as np
+    img = base_image(obj)
+    if img is None: return
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    m = px[..., 3] > 0.3
+    ref = lum[m].mean() if m.any() else 0.3
+    shade = np.clip((lum / max(ref, 1e-3)) ** 0.8, 0.35, 1.6)
+    px[..., :3] = np.clip(np.array(hex_lin(H[color]), dtype=np.float32) * shade[..., None], 0, 1)
+    img.pixels[:] = px.ravel()
+    img.pack()
+
+
+def asset(sub, name, ext):
+    p = AssetService.find_asset_absolute_path(f'{name}/{name}.{ext}', asset_subdir=sub)
+    if not p:
+        raise FileNotFoundError(f'{sub}/{name}.{ext}')
+    return p
+
+
+def build(pid, d):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    macro = {
+        'gender': d['gender'], 'age': d['age'], 'muscle': d['muscle'], 'weight': d['weight'], 'height': d['height'],
+        'proportions': 0.6, 'cupsize': 0.5, 'firmness': 0.5,
+        'race': {'african': d['race'][0], 'asian': d['race'][1], 'caucasian': d['race'][2]},
+    }
+    body = HumanService.create_human(mask_helpers=True, detailed_helpers=False, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro)
+    # Körperform (Makro-Ziele als Formschlüssel) zuerst fest einbacken, Hilfsgeometrie behalten: Das Skelett wird sonst an der
+    # Grundform ohne Größe/Statur ausgerichtet und liegt neben dem Körper (Gelenke = falsche Drehpunkte)
+    ExportService.bake_modifiers_remove_helpers(body, bake_masks=False, bake_subdiv=False, remove_helpers=False)
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True); bpy.context.view_layer.objects.active = body
+    lowest = min((body.matrix_world @ v.co).z for v in body.data.vertices)
+    body.location.z -= lowest
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    HumanService.add_builtin_rig(body, 'game_engine', import_weights=True)
+    HumanService.set_character_skin(asset('skins', d['skin'], 'mhmat'), body, skin_type='GAMEENGINE')
+    eyes = AssetService.find_asset_absolute_path('low-poly/low-poly.mhclo', asset_subdir='eyes')
+    HumanService.add_mhclo_asset(eyes, body, asset_type='Eyes', subdiv_levels=0, material_type='GAMEENGINE')
+    HumanService.add_mhclo_asset(asset('eyebrows', d['brows'], 'mhclo'), body, asset_type='Eyebrows', subdiv_levels=0, material_type='GAMEENGINE')
+    HumanService.add_mhclo_asset(asset('eyelashes', 'eyelashes01', 'mhclo'), body, asset_type='Eyelashes', subdiv_levels=0, material_type='GAMEENGINE')
+    HumanService.add_mhclo_asset(asset('hair', d['hair'], 'mhclo'), body, asset_type='Hair', subdiv_levels=0, material_type='GAMEENGINE')
+    for c, light, dark, *m in d['clothes']:
+        HumanService.add_mhclo_asset(asset('clothes', c, 'mhclo'), body, asset_type='Clothes', subdiv_levels=0, material_type='GAMEENGINE')
+        if light:
+            obj = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(c))
+            restyle_clothes(obj, light, dark, asset('clothes', c, 'mhclo').replace('.mhclo', '_ao.png'), m[0] if m else 'two')
+    restyle_hair(next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(d['hair'])), d['hc'])
+    # Formen (Makro-Ziele) einbacken, verdeckte Körperteile und Hilfsgeometrie entfernen
+    ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, bake_subdiv=False, remove_helpers=True)
+    # Transparenz: nur Haare, Brauen, Wimpern ausgeschnitten (alphaTest), alles andere deckend
+    for o in bpy.data.objects:
+        if o.type != 'MESH': continue
+        cut = any(k in o.name.lower() for k in ('eyebrow', 'eyelash', d['hair']))
+        for m in o.data.materials:
+            if not m or not m.use_nodes: continue
+            bsdf = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if not bsdf: continue
+            if not cut:
+                for l in list(bsdf.inputs['Alpha'].links): m.node_tree.links.remove(l)
+                bsdf.inputs['Alpha'].default_value = 1.0
+            m.blend_method = 'CLIP' if cut else 'OPAQUE'
+            if hasattr(m, 'surface_render_method'): m.surface_render_method = 'DITHERED'
+    rig = ObjectService.find_object_of_type_amongst_nearest_relatives(body, 'Skeleton')
+    # Skelett und Körper müssen übereinanderliegen (Gelenke = Drehpunkte). Prüfen über Fußgelenk vs. Fußsohle.
+    bpy.context.view_layer.update()
+    sole = min((body.matrix_world @ v.co).z for v in body.data.vertices)
+    ankle = min((rig.matrix_world @ rig.data.bones[n].head_local).z for n in ('foot_l', 'foot_r'))
+    # Versatz aus den Gewichten schätzen: Schwerpunkt der stark gewichteten Hautpunkte ≈ Knochenmitte
+    from mathutils import Vector
+    deltas = []
+    for n in ('thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'spine_02', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'):
+        g = body.vertex_groups.get(n)
+        if not g: continue
+        acc, cnt = Vector((0, 0, 0)), 0
+        for v in body.data.vertices:
+            for ge in v.groups:
+                if ge.group == g.index and ge.weight > 0.7:
+                    acc += body.matrix_world @ v.co; cnt += 1
+        if cnt < 10: continue
+        b = rig.data.bones[n]
+        mid = rig.matrix_world @ ((b.head_local + b.tail_local) / 2)
+        deltas.append(acc / cnt - mid)
+    if deltas:
+        d = sum(deltas, Vector((0, 0, 0))) / len(deltas)
+        d.x = 0.0  # seitlich symmetrisch
+        print('PRUEFUNG', pid, 'Sohle', round(sole, 3), 'Knöchel', round(ankle, 3), 'Versatz', tuple(round(x, 3) for x in d))
+        if d.length > 0.03:
+            # Ruhepose des Skeletts verschieben (verändert in Ruhe die Haut nicht, legt aber die Drehpunkte richtig)
+            bpy.ops.object.select_all(action='DESELECT')
+            rig.select_set(True); bpy.context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode='EDIT')
+            local = rig.matrix_world.inverted().to_3x3() @ d
+            for eb in rig.data.edit_bones:
+                eb.head += local; eb.tail += local
+            bpy.ops.object.mode_set(mode='OBJECT')
+            bpy.context.view_layer.update()
+            ankle2 = min((rig.matrix_world @ rig.data.bones[n].head_local).z for n in ('foot_l', 'foot_r'))
+            print('KORRIGIERT', pid, 'Knöchel jetzt', round(ankle2, 3))
+    for b in rig.data.bones:
+        if b.name in RENAME:
+            old = b.name
+            b.name = RENAME[old]
+    rig.name = pid
+    return body, rig
+
+
+def export(pid, rig, path):
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    for c in rig.children_recursive: c.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                              export_skins=True, export_morph=False, export_animations=False, export_materials='EXPORT', export_image_format='WEBP')
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    for pid, d in PEOPLE.items():
+        if ONLY and pid not in ONLY: continue
+        body, rig = build(pid, d)
+        if '--blend' in sys.argv:
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, pid + '.blend'))
+        export(pid, rig, os.path.join(OUT, pid + '.glb'))
+        print('fertig', pid)
+
+
+main()

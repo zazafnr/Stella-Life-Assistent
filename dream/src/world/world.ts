@@ -127,7 +127,8 @@ export class World {
 
   /** Statisten: gehen auf Wegen, ein paar mit Hund */
   private async loadExtras(loader: PeopleLoader) {
-    const walkers = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener'];
+    // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
+    const walkers = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener']; // MPFB-Figuren (h-…) folgen, sobald das Skelett passt
     const routes = PATHS.map((p) => p.pts);
     let i = 0;
     // belebt wie im Zielbild: jede Figur dreimal auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)

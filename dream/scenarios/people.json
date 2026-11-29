@@ -79,5 +79,15 @@
   "x-duck1":    { "base": "bird-duck-female-01", "skin": null, "scale": 1.0, "build": "average" },
   "x-duck2":    { "base": "bird-duck-male-01",  "skin": null, "scale": 1.0, "build": "average" },
   "x-sparrow":  { "base": "bird-sparrow-01",    "skin": null, "scale": 1.0, "build": "average" },
-  "x-goose":    { "base": "bird-goose-white-01", "skin": null, "scale": 1.0, "build": "average" }
+  "x-goose":    { "base": "bird-goose-white-01", "skin": null, "scale": 1.0, "build": "average" },
+  "h-amani":   { "base": "h-amani", "skin": null, "scale": 1.0, "build": "average" },
+  "h-lukas":   { "base": "h-lukas", "skin": null, "scale": 1.0, "build": "average" },
+  "h-kenji":   { "base": "h-kenji", "skin": null, "scale": 1.0, "build": "average" },
+  "h-mei":     { "base": "h-mei", "skin": null, "scale": 1.0, "build": "average" },
+  "h-kofi":    { "base": "h-kofi", "skin": null, "scale": 1.0, "build": "average" },
+  "h-ruth":    { "base": "h-ruth", "skin": null, "scale": 1.0, "build": "average" },
+  "h-lena":    { "base": "h-lena", "skin": null, "scale": 1.0, "build": "average" },
+  "h-tayo":    { "base": "h-tayo", "skin": null, "scale": 1.0, "build": "average" },
+  "h-sofia":   { "base": "h-sofia", "skin": null, "scale": 1.0, "build": "average" },
+  "h-hiro":    { "base": "h-hiro", "skin": null, "scale": 1.0, "build": "average" }
 }

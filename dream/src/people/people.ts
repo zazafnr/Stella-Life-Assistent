@@ -82,12 +82,26 @@ export class PeopleLoader {
             m.frustumCulled = false; // Skinned-Bounding-Box stimmt bei geänderter Pose nicht
             for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
               mat.envMapIntensity = 0.7;
-              if (mat.name.includes('opacity')) { mat.alphaTest = 0.45; mat.transparent = false; mat.side = THREE.DoubleSide; mat.alphaToCoverage = false; }
+              // Haare, Brauen, Wimpern: ausgeschnitten statt halbtransparent (Rocketbox „opacity“, MPFB-Export BLEND)
+              if (mat.name.includes('opacity') || mat.transparent) { mat.alphaTest = 0.45; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; mat.alphaToCoverage = false; }
               if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.55);
-              if (!/head|opacity|glasses|helmet|tools|stetoskop|keffiyeh/i.test(mat.name) && mat.map) modernize(mat, file);
+              // nur Rocketbox (Materialnamen m001_…/f001_…); MPFB-Figuren (h-…) sind schon modern gekleidet
+              if (/^[mf]\d{3}_/.test(mat.name) && !/head|opacity|glasses|helmet|tools|stetoskop|keffiyeh/i.test(mat.name) && mat.map) modernize(mat, file);
             }
           }
         });
+        // Füße auf y = 0: MPFB-Figuren haben ihren Ursprung auf Beckenhöhe (Rocketbox: an den Füßen)
+        g.scene.updateMatrixWorld(true);
+        let minY = Infinity;
+        g.scene.traverse((o) => { if ((o as THREE.Bone).isBone && /Foot|Toe0/.test(o.name)) minY = Math.min(minY, o.getWorldPosition(new THREE.Vector3()).y); });
+        if (Number.isFinite(minY) && Math.abs(minY) > 0.2) {
+          const box = new THREE.Box3();
+          g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).geometry.computeBoundingBox(); box.union((o as THREE.Mesh).geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld)); } });
+          const wrap = new THREE.Group(); wrap.name = g.scene.name;
+          const inner = g.scene; inner.position.y -= box.min.y;
+          wrap.add(inner);
+          return wrap;
+        }
         return g.scene;
       });
       this.cache.set(file, p);
@@ -105,6 +119,9 @@ export function makePhone(): { mesh: THREE.Group; screen: THREE.Mesh } {
   g.add(body, screen);
   return { mesh: g, screen };
 }
+
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 
 export class Person {
   root = new THREE.Group();
@@ -147,16 +164,29 @@ export class Person {
 
   setPhone(on: boolean) {
     if (on && !this.phone) {
+      // Handy hängt an der Wurzel und wird jedes Bild zwischen Hand und Fingern ausgerichtet (unabhängig vom Skelett-Typ)
       this.phone = makePhone();
-      const hand = this.rig.handBone();
-      // Hand liegt unter einer Wurzel mit Maßstab 0,01 → Handy in cm-Einheiten
-      this.phone.mesh.scale.setScalar(100);
-      this.phone.mesh.position.set(9, 2.5, -1.2);
-      this.phone.mesh.rotation.set(0, Math.PI / 2, Math.PI / 2);
-      hand.add(this.phone.mesh);
+      this.root.add(this.phone.mesh);
       this.phone.mesh.visible = false;
     }
     this.phoneTarget = on ? 1 : 0;
+  }
+
+  /** Handy in die rechte Hand: Längsachse entlang Hand→Finger, Bildschirm Richtung Gesicht */
+  private placePhone() {
+    const H = this.rig.handBone().getWorldPosition(_a), F = this.rig.fingerBone().getWorldPosition(_b), K = this.rig.headBone().getWorldPosition(_c);
+    const y = _d.copy(F).sub(H).normalize();
+    const c = _e.copy(H).addScaledVector(y, 0.05);
+    const z = _f.copy(K).sub(c); z.addScaledVector(y, -z.dot(y)).normalize();
+    const x = _g.crossVectors(y, z).normalize();
+    c.addScaledVector(z, 0.02);
+    _m.makeBasis(x, y, z);
+    _q.setFromRotationMatrix(_m);
+    this.root.updateMatrixWorld();
+    const rq = this.root.getWorldQuaternion(_q2).invert();
+    this.phone!.mesh.quaternion.copy(rq.multiply(_q));
+    this.phone!.mesh.position.copy(this.root.worldToLocal(c));
+    this.phone!.mesh.scale.setScalar(1 / this.root.scale.x);
   }
 
   place(x: number, z: number, face: number) {
@@ -201,6 +231,7 @@ export class Person {
       this.root.updateMatrixWorld(true);
       this.rig.update(dt, this.pose, this.speed, this.phase);
     }
+    if (this.phone?.mesh.visible) this.placePhone();
     // Kopfanker: knapp über dem Kopf
     const hp = this.rig.headBone().getWorldPosition(new THREE.Vector3());
     this.head.position.copy(this.root.worldToLocal(hp.add(new THREE.Vector3(0, 0.32, 0))));
