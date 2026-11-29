@@ -121,7 +121,7 @@ function makeTree(v: Variant, lod: 'near' | 'far'): Tree {
   return t;
 }
 
-const NEAR = 110; // m: bis hier volle Bäume mit Schatten
+const NEAR = 75; // m: bis hier volle Bäume mit Schatten (dichte Stadt: weiter sieht man selten)
 
 export function createTrees(): Trees {
   const group = new THREE.Group();
