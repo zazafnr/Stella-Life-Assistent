@@ -1,6 +1,7 @@
 // Himmel: physikalischer Himmel (Sky.js), Sonne mit Schatten, Wolkenschicht, Umgebungslicht aus dem Himmel (PMREM), leichter Dunst.
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { Lensflare, LensflareElement } from 'three/examples/jsm/objects/Lensflare.js';
 
 export interface SkyRig {
   sun: THREE.DirectionalLight;
@@ -53,6 +54,17 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
+  // Sonnenstern mit Blendenflecken (wie im Zielbild); Lensflare prüft selbst, ob die Sonne verdeckt ist
+  const flareHolder = new THREE.PointLight(0xffffff, 0, 1);
+  const lf = new Lensflare();
+  lf.addElement(new LensflareElement(flareTex('star'), 700, 0, new THREE.Color(1, 0.95, 0.85)));
+  lf.addElement(new LensflareElement(flareTex('glow'), 380, 0, new THREE.Color(1, 0.9, 0.7)));
+  lf.addElement(new LensflareElement(flareTex('ring'), 90, 0.35, new THREE.Color(0.7, 0.85, 1)));
+  lf.addElement(new LensflareElement(flareTex('glow'), 60, 0.55, new THREE.Color(0.6, 1, 0.8)));
+  lf.addElement(new LensflareElement(flareTex('ring'), 140, 0.8, new THREE.Color(1, 0.8, 0.9)));
+  flareHolder.add(lf);
+  scene.add(flareHolder);
+
   const hemi = new THREE.HemisphereLight(0xd6dfec, 0x8a7656, 0.75);
   scene.add(hemi);
 
@@ -66,8 +78,36 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
       sun.position.set(fx + sunDir.x * 320, sunDir.y * 320, fz + sunDir.z * 320);
       (clouds.material as THREE.ShaderMaterial).uniforms.uTime!.value += dt;
       clouds.position.set(focus.x, 0, focus.z);
+      flareHolder.position.set(focus.x + sunDir.x * 3000, sunDir.y * 3000, focus.z + sunDir.z * 3000);
     },
   };
+}
+
+function flareTex(kind: 'star' | 'glow' | 'ring'): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const m = 128;
+  if (kind === 'ring') {
+    const gr = g.createRadialGradient(m, m, 70, m, m, 120);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  } else {
+    const gr = g.createRadialGradient(m, m, 0, m, m, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(kind === 'star' ? 0.06 : 0.2, 'rgba(255,250,235,0.7)'); gr.addColorStop(1, 'rgba(255,240,220,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    if (kind === 'star') {
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 12; i++) {
+        g.save(); g.translate(m, m); g.rotate((i / 12) * Math.PI + 0.2);
+        const len = i % 3 === 0 ? 126 : 70;
+        const sg = g.createLinearGradient(-len, 0, len, 0);
+        sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.55)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = sg; g.fillRect(-len, -1.2, len * 2, 2.4); g.restore();
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** Himmel kräftiger und dunkler blau (wie im Zielbild statt milchig): Helligkeit runter, Sättigung rauf */
