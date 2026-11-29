@@ -75,6 +75,9 @@ export const BUILDINGS: Building[] = [
   { id: 'kiosk', kind: 'kiosk', x: -120, z: 40, rot: Math.PI / 2, w: 6, d: 6, h: 4, sign: 'Lake Kiosk' },
 ];
 
+/** Bahn des Sky-Busses (Ellipse in 55 m Höhe, siehe traffic.ts) */
+export const BUS_PATH: V2[] = ellipse(60, 20, 220, 140, 64);
+
 /** Luftspuren der Flugautos (x, Höhe, z). Türme halten Abstand davon. */
 export const AIR_LANES: { pts: [number, number, number][]; n: number; speed: number }[] = [
   // über der Hauptachse, zwei Höhen in Gegenrichtung
@@ -83,10 +86,10 @@ export const AIR_LANES: { pts: [number, number, number][]; n: number; speed: num
   // tief über der Market Street, langsam (gut zu sehen)
   { pts: [[-90, 14, -36], [-40, 15, -42], [0, 15, -38], [40, 15, -42], [90, 14, -34], [130, 16, -10], [90, 18, 6], [0, 18, 4], [-90, 16, 0]], n: 8, speed: 9 },
   // niedrige Runde über der Skyport Plaza und dem Brunnen
-  { pts: [[80, 12, -30], [140, 13, -40], [160, 12, 0], [130, 11, 25], [90, 12, 20], [70, 13, -5]], n: 4, speed: 8 },
+  { pts: [[80, 12, -30], [140, 13, -28], [132, 12, -8], [110, 11, 14], [85, 12, 20], [70, 13, -5]], n: 4, speed: 8 },
   // Nord–Süd über Skyport und Campus
   { pts: [[120, 28, -260], [118, 30, -60], [140, 30, 40], [170, 28, 120], [190, 26, 260]], n: 5, speed: 14 },
-  { pts: [[40, 40, 260], [20, 42, 120], [0, 44, 0], [-20, 42, -120], [-40, 40, -260]], n: 5, speed: 16 },
+  { pts: [[40, 40, 260], [20, 42, 120], [0, 44, 0], [17, 44, -62], [14, 42, -120], [-40, 40, -260]], n: 5, speed: 16 },
   // Schleife hoch über dem Park
   { pts: [[-120, 48, -120], [-260, 50, -60], [-280, 52, 120], [-120, 50, 170], [-60, 48, 40]], n: 4, speed: 13 },
   // hohe Expressspur rund um die Stadt
@@ -232,7 +235,8 @@ export const WATER_LEVEL = -0.9;
     for (const b of placed) if (Math.hypot(x - b.x, z - b.z) < rad + Math.hypot(b.w, b.d) / 2 + 4) return false;
     for (const sp of Object.values(SPOTS)) if (Math.hypot(x - sp.x, z - sp.z) < rad + 10) return false;
     for (const st of Object.values(STARTS)) if (Math.hypot(x - st.x, z - st.z) < rad + 25) return false;
-    if (tall) for (const l of AIR_LANES) if (distToPolyline(x, z, l.pts.map(([a, , c]) => [a, c] as V2)) < rad + 10) return false;
+    if (tall && distToPolyline(x, z, BUS_PATH) < rad + 10) return false;
+    for (const l of AIR_LANES) if ((tall || Math.min(...l.pts.map((p) => p[1])) < 32) && distToPolyline(x, z, l.pts.map(([a, , c]) => [a, c] as V2)) < rad + 8) return false;
     return true;
   };
   let n = 0;
@@ -265,6 +269,7 @@ export const OUTER: Building[] = (() => {
       const tall = r() < 0.4 + ring * 0.2;
       const w = 16 + r() * 16, d = 14 + r() * 12;
       if (out.some((b) => Math.hypot(b.x - x, b.z - z) < (Math.hypot(w, d) + Math.hypot(b.w, b.d)) / 2 + 3)) continue;
+      if (AIR_LANES.some((l) => distToPolyline(x, z, l.pts.map(([p, , q]) => [p, q] as V2)) < Math.hypot(w, d) / 2 + 8)) continue; // Luftspuren frei
       out.push(tall
         ? { id: `outer-${ring}-${i}`, kind: 'tower', x, z, rot: -a + Math.PI / 2, w, d, h: 50 + r() * 90 + ring * 30, style: Math.floor(r() * 4) as 0 | 1 | 2 | 3 }
         : { id: `outer-${ring}-${i}`, kind: 'office', x, z, rot: -a + Math.PI / 2, w, d, h: 14 + r() * 22 });
