@@ -2,7 +2,7 @@
 
     /opt/tools/blender-4.5.9-linux-x64/blender -b -P dream/blender/models.py -- <ausgabe-ordner>
 
-Erzeugt vehicles-v2.glb (Flugautos, Sky-Bus, Müllauto, Lieferwagen) und props.glb (Bank, Rollstuhl, Laterne, Fahrradständer, Pflanzkübel).
+Erzeugt vehicles-v3.glb (Flugautos, Sky-Bus, Müllauto, Lieferwagen) und props.glb (Bank, Rollstuhl, Laterne, Fahrradständer, Pflanzkübel).
 Jedes Modell ist ein eigenes Wurzelobjekt mit Namen; die Welt (world/traffic.ts, world/props.ts) klont sie.
 Weiche Formen über Subdivision + Bevel, Materialien als Principled BSDF (glTF-kompatibel).
 """
@@ -142,8 +142,8 @@ def box(name, size, loc, material, bevel=0.02, rot=(0, 0, 0)):
     return o
 
 
-def torus(name, R, r, loc, material, rot=(0, 0, 0), scale=(1, 1, 1)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=loc, rotation=rot, major_segments=48, minor_segments=12)
+def torus(name, R, r, loc, material, rot=(0, 0, 0), scale=(1, 1, 1), seg=48, minor=12):
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=loc, rotation=rot, major_segments=seg, minor_segments=minor)
     o = bpy.context.active_object; o.name = name
     o.scale = scale; bpy.ops.object.transform_apply(scale=True)
     o.data.materials.append(material)
@@ -202,19 +202,19 @@ def flying_car(name, paint):
             if d < 0.55 and z < 0.05 and abs(c.x) > 0.6:
                 z += (0.55 - d) * 0.5
         return Vector((x, c.y, z))
-    body = shaped(name + '_body', (W, L, H), (0, 0, 0.72), paint, body_fn, cuts=6, subdiv=2)
+    body = shaped(name + '_body', (W, L, H), (0, 0, 0.72), paint, body_fn, cuts=6, subdiv=1)
     def canopy_fn(c):
         f = clamp((-c.y + 0.2) / 1.1)   # vorne flacher (Windschutzscheibe)
         r = clamp((c.y - 0.5) / 0.8)
         return Vector((c.x * (1 - 0.22 * clamp(c.z / 0.3)), c.y, max(c.z * (1 - 0.6 * f - 0.4 * r), -0.05)))
-    canopy = shaped(name + '_canopy', (1.62, 2.6, 0.9), (0, 0.1, 1.2), M['glass'], canopy_fn, cuts=4, subdiv=2)
+    canopy = shaped(name + '_canopy', (1.62, 2.6, 0.9), (0, 0.1, 1.2), M['glass'], canopy_fn, cuts=4, subdiv=1)
     parts = [body, canopy]
     # Räder: senkrechte Ringe (Achse quer), dunkle Scheibe innen, cyan Leuchtring außen
     for i, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)]):
         x, y = sx * 0.9, sy * 1.45
         parts.append(cyl(name + f'_disc{i}', 0.36, 0.22, (x, y, 0.42), M['dark'], rot=(0, math.radians(90), 0), verts=32, bevel=0.03))
-        parts.append(torus(name + f'_glow{i}', 0.38, 0.045, (x + sx * 0.08, y, 0.42), M['glow'], rot=(0, math.radians(90), 0)))
-        parts.append(torus(name + f'_rim{i}', 0.42, 0.05, (x + sx * 0.04, y, 0.42), M['chrome'], rot=(0, math.radians(90), 0)))
+        parts.append(torus(name + f'_glow{i}', 0.38, 0.045, (x + sx * 0.08, y, 0.42), M['glow'], rot=(0, math.radians(90), 0), seg=32, minor=6))
+        parts.append(torus(name + f'_rim{i}', 0.42, 0.05, (x + sx * 0.04, y, 0.42), M['chrome'], rot=(0, math.radians(90), 0), seg=32, minor=6))
     parts.append(box(name + '_lightF', (1.5, 0.05, 0.04), (0, -2.3, 0.62), M['glowwhite'], 0.02))
     parts.append(box(name + '_lightR', (1.8, 0.05, 0.06), (0, 2.34, 0.98), M['glowred'], 0.02))
     for s in (-1, 1):
@@ -349,7 +349,7 @@ def main():
     others = [sky_bus(), garbage_truck(), delivery_van()]
     for i, r in enumerate(cars + others):
         r.location = (i * 16, 0, 0)  # beim Export nebeneinander; Welt setzt Position neu
-    export(os.path.join(OUT, 'vehicles-v2.glb'), cars + others)
+    export(os.path.join(OUT, 'vehicles-v3.glb'), cars + others)
     reset(); mats()
     props = [bench(), wheelchair(), lamp(), bike_rack(), planter(), picnic_blanket()]
     for i, r in enumerate(props):

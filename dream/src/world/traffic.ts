@@ -52,7 +52,7 @@ export class Traffic {
 
   async load(base: string) {
     this.swarm = new Swarm(this.scene, 140);
-    const g = await this.loader.loadAsync(`${base}/models/vehicles-v2.glb`).catch(() => null);
+    const g = await this.loader.loadAsync(`${base}/models/vehicles-v3.glb`).catch(() => null);
     if (!g) return;
     const get = (n: string) => g.scene.getObjectByName(n);
     const prep = (o: THREE.Object3D) => {

@@ -148,7 +148,8 @@ export function tint(g: THREE.BufferGeometry, hex: number, jitter = 0.08, rnd: (
 
 function blob(size: number, rnd: () => number, sy = 0.8, detail = 0): THREE.BufferGeometry {
   // weich schattiert (gemeinsame Ecken), wirkt wie Laub statt wie kantige Steine
-  const g = mergeVertices(new THREE.IcosahedronGeometry(size, detail).deleteAttribute('normal').deleteAttribute('uv'));
+  const base = detail < 0 ? new THREE.OctahedronGeometry(size, 0) : new THREE.IcosahedronGeometry(size, detail);
+  const g = mergeVertices(base.deleteAttribute('normal').deleteAttribute('uv'));
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (0.85 + rnd() * 0.3), p.getY(k) * sy * (0.85 + rnd() * 0.3), p.getZ(k) * (0.85 + rnd() * 0.3));
   g.computeVertexNormals();
@@ -160,7 +161,7 @@ export function bush(parts: Parts, x: number, y: number, z: number, size: number
   const n = 2 + Math.floor(rnd() * 3);
   const col = GREENS[Math.floor(rnd() * GREENS.length)]!;
   for (let i = 0; i < n; i++) {
-    const g = blob(size * (0.55 + rnd() * 0.5), rnd, 0.8, 1);
+    const g = blob(size * (0.55 + rnd() * 0.5), rnd, 0.8, 0);
     g.translate(x + (rnd() - 0.5) * size, y + size * 0.4 + rnd() * size * 0.3, z + (rnd() - 0.5) * size);
     parts.leaf.push(tint(g, col, 0.1, rnd));
   }
@@ -181,13 +182,16 @@ export function smallTree(parts: Parts, x: number, y: number, z: number, h: numb
 export function vines(parts: Parts, pts: [number, number, number, number][], y: number, rnd: () => number, density: number, maxLen: number) {
   for (const [x, z, nx, nz] of pts) {
     if (rnd() > density) continue;
-    const len = 1 + Math.floor(rnd() * maxLen);
+    // feine Ranke: viele kleine Blattbüschel, nach unten dünner, leicht schwingend
+    const len = 2 + Math.floor(rnd() * maxLen * 1.6);
     const col = GREENS[Math.floor(rnd() * GREENS.length)]!;
+    const sway = (rnd() - 0.5) * 0.5;
     for (let i = 0; i < len; i++) {
-      const s = 0.36 * (1 - (i / (len + 1)) * 0.55) * (0.8 + rnd() * 0.4);
-      const g = blob(s, rnd, 1.3);
-      const o = 0.12 + rnd() * 0.12;
-      g.translate(x + nx * o + (rnd() - 0.5) * 0.25, y - 0.15 - i * 0.48, z + nz * o + (rnd() - 0.5) * 0.25);
+      const s = 0.2 * (1 - (i / (len + 1)) * 0.6) * (0.8 + rnd() * 0.45);
+      const g = blob(s, rnd, 1.5, -1); // Oktaeder (8 Dreiecke): Ranken sind zahlreich
+      const o = 0.1 + rnd() * 0.08;
+      const k = i / len;
+      g.translate(x + nx * o + (rnd() - 0.5) * 0.14 + sway * k * k * -nz, y - 0.1 - i * 0.27, z + nz * o + (rnd() - 0.5) * 0.14 + sway * k * k * nx);
       parts.leaf.push(tint(g, col, 0.15, rnd));
     }
   }
@@ -222,7 +226,7 @@ export function terrace(parts: Parts, o: TerraceOpts, rnd: () => number): { top:
     const edge = outline(w - 0.9, d - 0.9, Math.max(0.3, R - 0.45), 2.4);
     for (const [x, z] of edge) if (rnd() < green * 0.7) bush(parts, x, y + fh, z + cz, 0.55, rnd);
     const hang = outline(w - 0.1, d - 0.1, Math.max(0.3, R - 0.05), 1.15).map(([x, z, nx, nz]) => [x, z + cz, nx, nz] as [number, number, number, number]);
-    if (f > 0 || !o.shopFront) vines(parts, hang, y + fh - 0.6, rnd, green * 0.78, 4 + Math.round(green * 5));
+    if (f > 0 || !o.shopFront) vines(parts, hang, y + fh - 0.6, rnd, green * 0.62, 3 + Math.round(green * 4));
   }
   // Dach: Garten, Bäumchen, Solar
   const top = floors * fh;
