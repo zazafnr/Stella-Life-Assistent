@@ -13,7 +13,7 @@ import { Director } from '../scenes/director';
 import { PeopleLoader, Person } from '../people/people';
 import { Phone } from '../ui/phone';
 import { installBubbleCss } from '../ui/bubbles';
-import { LAKE, PATHS, PLAZAS, SPOTS } from './layout';
+import { LAKE, PATHS, PLAZAS, SPOTS, BUILDINGS } from './layout';
 import { STREET_TREES } from './trees';
 import { FOUNTAIN } from './buildings';
 import { Traffic } from './traffic';
@@ -169,6 +169,17 @@ export class World {
       const x = t.x + Math.sin(a) * 2.15, z = t.z + Math.cos(a) * 2.15;
       if (freeOf(x, z)) await add(x, z, a, true);
     }
+    // Gäste an den Café-Tischen (gleiche Lage wie in buildings.ts)
+    for (const b of BUILDINGS.filter((bb) => bb.kind === 'cafe')) {
+      for (let t = 0; t < 3; t++) {
+        const lx = -b.w / 2 + 2.5 + t * ((b.w - 5) / 2), lz = b.d / 2 + 5.5;
+        for (const sx of t === 1 ? [-0.85] : [-0.85, 0.85]) {
+          const cx = lx + sx, x = b.x + Math.cos(b.rot) * cx + Math.sin(b.rot) * lz, z = b.z - Math.sin(b.rot) * cx + Math.cos(b.rot) * lz;
+          if (!freeOf(x, z)) continue;
+          await add(x, z, b.rot + (sx < 0 ? Math.PI / 2 : -Math.PI / 2), true);
+        }
+      }
+    }
     for (const pl of PLAZAS) {
       for (let g = 0; g < 3; g++) {
         const a = g * 2.1 + pl.x * 0.01, r = 0.45 + (g % 2) * 0.3;
@@ -240,7 +251,10 @@ export class World {
       const d = p.distToPlayer;
       const detail = d < 35 ? 1 : d < 90 ? ((k++ + Math.floor(this.t * 20)) % 3 === 0 ? 1 : 0) : 0;
       p.update(detail ? (d < 35 ? dt : dt * 3) : dt, cam, detail);
-      p.root.visible = d < 160;
+      // weit weg unsichtbar (in der dichten Stadt ohnehin verdeckt), Schatten nur nah: Figuren sind der teuerste Teil des Bildes
+      p.root.visible = d < 85;
+      const shadow = d < 30;
+      if (p.root.userData.shadow !== shadow) { p.root.userData.shadow = shadow; p.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = shadow; }); }
     }
     t0 = this.mark('people', t0);
     for (const d of this.ducks) {

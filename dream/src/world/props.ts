@@ -1,6 +1,7 @@
-// Kleinkram aus Blender (props.glb): Bänke an Sitzplätzen, Rollstuhl, Laternen, Fahrradständer, Pflanzkübel, Picknickdecke.
+// Kleinkram aus Blender (props-v3.glb): Bänke an Sitzplätzen, Rollstuhl, Laternen, Fahrradständer, Pflanzkübel, Picknickdecke.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { SPOTS, PATHS, surfaceAt } from './layout';
 import { SCENARIOS } from '../../scenarios/scenarios';
 import { ground } from './terrain';
@@ -8,7 +9,7 @@ import { ground } from './terrain';
 export function createProps(base: string): THREE.Group {
   const group = new THREE.Group();
   group.name = 'props';
-  new GLTFLoader().loadAsync(`${base}/models/props.glb`).then((g) => {
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}/models/props-v3.glb`).then((g) => {
     const get = (n: string) => g.scene.getObjectByName(n);
     const put = (name: string, x: number, z: number, rot: number, dy = 0) => {
       const src = get(name); if (!src) return;
@@ -52,7 +53,7 @@ export function createProps(base: string): THREE.Group {
       }
     }
     // Pflanzkübel auf der Market Street
-    for (let x = -70; x <= 60; x += 22) put('planter', x, -40 + ((x / 22) % 2 ? 5 : -5), 0);
+    for (let x = -70; x <= 60; x += 22) put('planter', x, -40 + ((x / 22) % 2 ? 2.6 : -2.6), 0);
   }).catch((e) => console.warn('props', e));
   return group;
 }

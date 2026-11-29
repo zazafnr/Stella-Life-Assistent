@@ -55,8 +55,10 @@ function modernize(mat: THREE.MeshStandardMaterial, file: string) {
   float skin = clamp(1.0 - hd / 24.0, 0.0, 1.0) * clamp((sat - 0.1) / 0.1, 0.0, 1.0) * clamp((0.8 - sat) / 0.12, 0.0, 1.0)
              * clamp((mx - 0.16) / 0.15, 0.0, 1.0) * step(s.g, s.r) * step(s.b * 0.85, s.g);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  vec3 outfit = mix(uOutB, uOutA, smoothstep(0.035, 0.11, l));
-  float shade = clamp(0.62 + 0.38 * (l / (l + 0.05)) * 1.5, 0.55, 1.15);
+  float tl = smoothstep(0.035, 0.11, l);
+  vec3 outfit = mix(uOutB, uOutA, tl);
+  // Stoffstruktur erhalten: Helligkeit relativ zur typischen Helligkeit dieser Kleidungsklasse
+  float shade = clamp(pow(l / mix(0.028, 0.22, tl), 0.8), 0.35, 1.35);
   diffuseColor.rgb = mix(outfit * shade, c, smoothstep(0.35, 0.75, skin));
 }`);
   };
@@ -82,7 +84,7 @@ export class PeopleLoader {
               mat.envMapIntensity = 0.7;
               if (mat.name.includes('opacity')) { mat.alphaTest = 0.45; mat.transparent = false; mat.side = THREE.DoubleSide; mat.alphaToCoverage = false; }
               if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.55);
-              if (/body/i.test(mat.name) && !/opacity/i.test(mat.name) && mat.map) modernize(mat, file);
+              if (!/head|opacity|glasses|helmet|tools|stetoskop|keffiyeh/i.test(mat.name) && mat.map) modernize(mat, file);
             }
           }
         });

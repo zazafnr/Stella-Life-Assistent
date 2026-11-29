@@ -1,6 +1,7 @@
 // Architektur-Baukasten für „Haven, 2126“: Materialien (Glas mit Fensterraster im Shader, weiße Hüllen, Metall, Lichtbänder, Pflanzen)
 // und Formen (abgerundete Platten, Lichtringe, hängende Pflanzen, Büsche, Terrassenbau, Glastürme). Genutzt von buildings.ts und skyline.ts.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type Part = 'glass' | 'white' | 'metal' | 'wood' | 'leaf' | 'warm' | 'cool' | 'rail' | 'dark' | 'solar';
 export type Parts = Record<Part, THREE.BufferGeometry[]>;
@@ -55,7 +56,7 @@ export function makeMaterials(): Record<Part, THREE.Material> {
     white: new THREE.MeshPhysicalMaterial({ color: 0xf2f1ee, roughness: 0.32, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.28, metalness: 0.92, envMapIntensity: 1.3 }),
     wood: new THREE.MeshStandardMaterial({ color: 0xc08a5a, roughness: 0.58, metalness: 0 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0, flatShading: true }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78, metalness: 0 }),
     warm: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd7a0, emissiveIntensity: 3.2, roughness: 1 }),
     cool: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x8ae9ff, emissiveIntensity: 4.0, roughness: 1 }),
     rail: new THREE.MeshPhysicalMaterial({ color: 0xcfe6f2, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.28, depthWrite: false }),
@@ -139,10 +140,12 @@ export function tint(g: THREE.BufferGeometry, hex: number, jitter = 0.08, rnd: (
   return g;
 }
 
-function blob(size: number, rnd: () => number, sy = 0.8): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(size, 0);
+function blob(size: number, rnd: () => number, sy = 0.8, detail = 0): THREE.BufferGeometry {
+  // weich schattiert (gemeinsame Ecken), wirkt wie Laub statt wie kantige Steine
+  const g = mergeVertices(new THREE.IcosahedronGeometry(size, detail).deleteAttribute('normal').deleteAttribute('uv'));
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (0.85 + rnd() * 0.3), p.getY(k) * sy * (0.85 + rnd() * 0.3), p.getZ(k) * (0.85 + rnd() * 0.3));
+  g.computeVertexNormals();
   return g;
 }
 
@@ -151,7 +154,7 @@ export function bush(parts: Parts, x: number, y: number, z: number, size: number
   const n = 2 + Math.floor(rnd() * 3);
   const col = GREENS[Math.floor(rnd() * GREENS.length)]!;
   for (let i = 0; i < n; i++) {
-    const g = blob(size * (0.55 + rnd() * 0.5), rnd);
+    const g = blob(size * (0.55 + rnd() * 0.5), rnd, 0.8, 1);
     g.translate(x + (rnd() - 0.5) * size, y + size * 0.4 + rnd() * size * 0.3, z + (rnd() - 0.5) * size);
     parts.leaf.push(tint(g, col, 0.1, rnd));
   }
@@ -162,7 +165,7 @@ export function smallTree(parts: Parts, x: number, y: number, z: number, h: numb
   const tr = new THREE.CylinderGeometry(0.07 * h / 3, 0.11 * h / 3, h * 0.55, 6); tr.translate(x, y + h * 0.27, z); parts.wood.push(tr);
   const col = GREENS[Math.floor(rnd() * GREENS.length)]!;
   for (let i = 0; i < 4; i++) {
-    const g = blob(h * (0.22 + rnd() * 0.12), rnd, 0.75);
+    const g = blob(h * (0.22 + rnd() * 0.12), rnd, 0.75, 1);
     g.translate(x + (rnd() - 0.5) * h * 0.35, y + h * (0.6 + rnd() * 0.3), z + (rnd() - 0.5) * h * 0.35);
     parts.leaf.push(tint(g, col, 0.12, rnd));
   }

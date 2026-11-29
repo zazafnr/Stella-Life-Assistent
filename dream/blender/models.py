@@ -68,7 +68,7 @@ def mats():
     M['champagne'] = mat('paint_champagne', srgb('#d8c7a6'), 0.2, 0.75)
     M['pearlwhite'] = mat('paint_pearlwhite', srgb('#f4f4f2'), 0.15, 0.25)
     M['seat'] = mat('fabric_seat', srgb('#4a4f63'), 0.9, 0.0)
-    M['leaf'] = mat('leaf', srgb('#4e7d36'), 0.85, 0.0)
+    M['leaf'] = mat('leaf', srgb('#4f9a3a'), 0.8, 0.0)
     M['soil'] = mat('soil', srgb('#4a3625'), 0.95, 0.0)
 
 
@@ -292,14 +292,15 @@ def wheelchair():
 
 
 def lamp():
+    """moderne Laterne: schlanker weißer Mast, Ringleuchte oben (warm), Lichtpunkt am Fuß"""
     n = 'lamp'
-    pole = cyl(n + '_pole', 0.06, 4.4, (0, 0, 2.2), M['dark'], verts=16)
-    arm = torus(n + '_arm', 0.5, 0.045, (0, -0.5, 4.4), M['dark'], rot=(0, math.radians(90), 0))
-    head = blob(n + '_head', (0.5, 0.3, 0.12), (0, -0.95, 4.65), M['white'], 2)
-    lightp = box(n + '_light', (0.38, 0.22, 0.02), (0, -0.95, 4.58), M['glowwarm'], 0.01)
-    base = cyl(n + '_base', 0.16, 0.25, (0, 0, 0.12), M['dark'], verts=16)
-    # Hälfte des Bogens entfernen ist aufwendig; Bogen bleibt als Ring – wirkt wie ein Ring-Leuchter
-    return group(n, [pole, arm, head, lightp, base])
+    pole = cyl(n + '_pole', 0.05, 4.6, (0, 0, 2.3), M['white'], verts=20)
+    ring_ = torus(n + '_ring', 0.42, 0.06, (0, 0, 4.7), M['white'])
+    glow = torus(n + '_light', 0.42, 0.035, (0, 0, 4.64), M['glowwarm'])
+    cap = cyl(n + '_cap', 0.09, 0.08, (0, 0, 4.64), M['white'], verts=16)
+    base = cyl(n + '_base', 0.13, 0.22, (0, 0, 0.11), M['white'], verts=20, bevel=0.03)
+    foot = torus(n + '_footlight', 0.15, 0.015, (0, 0, 0.23), M['glow'])
+    return group(n, [pole, ring_, glow, cap, base, foot])
 
 
 def bike_rack():
@@ -309,13 +310,17 @@ def bike_rack():
 
 
 def planter():
+    """weißer, abgerundeter Pflanzkübel mit Lichtleiste und üppigen Pflanzen"""
     n = 'planter'
-    pot = box(n + '_pot', (1.6, 0.8, 0.6), (0, 0, 0.3), M['wood'], 0.04)
-    soil = box(n + '_soil', (1.5, 0.7, 0.05), (0, 0, 0.58), M['soil'], 0.01)
+    pot = shaped(n + '_pot', (1.7, 0.85, 0.62), (0, 0, 0.31), M['white'], lambda c: Vector((c.x, c.y, c.z)), cuts=2, subdiv=2)
+    strip = box(n + '_strip', (1.62, 0.78, 0.025), (0, 0, 0.02), M['glow'], 0.01)
+    soil = box(n + '_soil', (1.45, 0.62, 0.05), (0, 0, 0.56), M['soil'], 0.01)
     leaves = []
-    for i in range(6):
-        leaves.append(blob(n + f'_leaf{i}', (0.45, 0.45, 0.42), ((i % 3) * 0.5 - 0.5, (i // 3) * 0.3 - 0.15, 0.85), M['leaf'], 2))
-    return group(n, [pot, soil, *leaves])
+    for i in range(9):
+        leaves.append(blob(n + f'_leaf{i}', (0.5, 0.42, 0.55), ((i % 3) * 0.5 - 0.5, (i // 3) * 0.22 - 0.22, 0.78 + (i % 2) * 0.12), M['leaf'], 2))
+    for i in range(4):
+        leaves.append(blob(n + f'_hang{i}', (0.24, 0.16, 0.45), ((i % 2) * 1.1 - 0.55, (i // 2) * 0.9 - 0.45, 0.42), M['leaf'], 2))
+    return group(n, [pot, strip, soil, *leaves])
 
 
 def picnic_blanket():
@@ -349,7 +354,7 @@ def main():
     props = [bench(), wheelchair(), lamp(), bike_rack(), planter(), picnic_blanket()]
     for i, r in enumerate(props):
         r.location = (i * 4, 0, 0)
-    export(os.path.join(OUT, 'props.glb'), props)
+    export(os.path.join(OUT, 'props-v3.glb'), props)
     print('fertig', OUT)
 
 

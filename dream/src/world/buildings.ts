@@ -88,13 +88,14 @@ export function createBuildings(): THREE.Group {
         // Podium mit Terrasse, damit der Turm unten belebt wirkt
         if (b.w >= 16) terrace(parts, { w: b.w + 8, d: b.d + 8, h: 4, fh: 4, round: 4, greenery: 0.6, shopFront: true, roofTrees: false }, rnd);
         // Leuchttafel an manchen Türmen
-        if (rnd() < 0.45 && top > 40) {
+        if (rnd() < 0.6 && top > 40) {
           const h = HOLO[holoN++ % HOLO.length]!;
           const mat = new THREE.MeshBasicMaterial({ map: holoTexture(h.lines, h.hue), toneMapped: false, color: new THREE.Color(1.4, 1.4, 1.4) });
-          const pl = new THREE.Mesh(new THREE.PlaneGeometry(6, 12), mat);
-          pl.position.set(0, 18 + rnd() * 10, b.d / 2 + 0.6);
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(8, 16), mat);
+          pl.position.set(0, 20 + rnd() * 14, b.d / 2 + 0.8);
+          const frame = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 16.5), mats.metal); frame.position.copy(pl.position); frame.position.z -= 0.05; frame.rotation.y = Math.PI;
           const holder = new THREE.Object3D(); holder.position.set(b.x, ground(b.x, b.z), b.z); holder.rotation.y = b.rot + (rnd() < 0.5 ? 0 : Math.PI);
-          holder.add(pl); group.add(holder);
+          holder.add(pl, frame); group.add(holder);
         }
         break;
       }
@@ -108,6 +109,11 @@ export function createBuildings(): THREE.Group {
             const lr = new THREE.TorusGeometry(1.7, 0.03, 4, 32); lr.rotateX(Math.PI / 2); lr.translate(x, 2.36, z); parts.warm.push(lr);
             const tbl = new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20); tbl.translate(x, 0.74, z); parts.wood.push(tbl);
             parts.dark.push(box(0.05, 0.72, 0.05, x, 0, z));
+            // zwei Stühle (weiße Schale, Metallbein) für die Gäste
+            for (const sx of [-0.85, 0.85]) {
+              parts.white.push(box(0.46, 0.06, 0.46, x + sx, 0.44, z), box(0.06, 0.45, 0.46, x + sx + Math.sign(sx) * 0.22, 0.47, z));
+              parts.metal.push(box(0.05, 0.44, 0.05, x + sx, 0, z));
+            }
           }
         }
         break;
