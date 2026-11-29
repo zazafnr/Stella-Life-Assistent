@@ -11,6 +11,7 @@ import { createGrass } from './world/grass';
 import { createWater } from './world/water';
 import { createTrees } from './world/trees';
 import { createBuildings } from './world/buildings';
+import { createSkyline } from './world/skyline';
 import { STARTS } from './world/layout';
 import { World } from './world/world';
 
@@ -53,6 +54,7 @@ export async function enter(opts: EnterOptions) {
     // 2) Der Traum beginnt: Nachthimmel mit Wolken und Sternschnuppen, „Starting to sleep“
     ov.sleep.start();
     await tween(1400, (t) => { ov.sleep.el.style.opacity = String(t); }, ease.inOut);
+    ov.framed(true); // dahinter schon der schwarze Rahmen mit EVOLSIOR-Leisten
     shown = wait(4500);
   }
 
@@ -72,6 +74,7 @@ export async function enter(opts: EnterOptions) {
   gfx.scene.add(trees.group);
   ov.setProgress(0.6);
   gfx.scene.add(createBuildings());
+  gfx.scene.add(createSkyline());
   ov.setProgress(0.7);
 
   // Qualitätsstufe: Schattenauflösung und Grasdichte mitziehen
@@ -96,7 +99,7 @@ export async function enter(opts: EnterOptions) {
   gfx.renderer.compile(gfx.scene, gfx.camera);
   world.start();
   await shown;
-  if (opts.fast) { ov.white.style.display = 'none'; ov.load.style.opacity = '0'; lids.draw(1); ov.hud.style.opacity = '1'; player.enabled = true; world.audio.fadeIn(1); }
+  if (opts.fast) { ov.framed(true); ov.white.style.display = 'none'; ov.load.style.opacity = '0'; lids.draw(1); ov.hud.style.opacity = '1'; player.enabled = true; world.audio.fadeIn(1); }
   else await wake();
 
   async function wake() {

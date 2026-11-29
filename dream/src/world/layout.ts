@@ -39,24 +39,24 @@ export const PLAZAS: { x: number; z: number; rx: number; rz: number; kind: Path[
 ];
 
 export type BuildingKind = 'tower' | 'house' | 'shop' | 'cafe' | 'school' | 'library' | 'hall' | 'station' | 'workshop' | 'kiosk' | 'office';
-export interface Building { id: string; kind: BuildingKind; x: number; z: number; rot: number; w: number; d: number; h: number; sign?: string; color?: string; }
+export interface Building { id: string; kind: BuildingKind; x: number; z: number; rot: number; w: number; d: number; h: number; sign?: string; color?: string; /** Turmstil (arch.ts) */ style?: 0 | 1 | 2 | 3; }
 
 export const BUILDINGS: Building[] = [
   // Market Street Nordseite (Fronten nach +z)
   { id: 'freshday', kind: 'shop', x: -55, z: -62, rot: 0, w: 26, d: 16, h: 9, sign: 'FreshDay', color: '#9bc59d' },
   { id: 'florist', kind: 'shop', x: -27, z: -60, rot: 0, w: 12, d: 12, h: 7, sign: 'Bloom & Co.', color: '#f2b5c4' },
-  { id: 'tower-m1', kind: 'tower', x: -5, z: -70, rot: 0, w: 18, d: 18, h: 42 },
+  { id: 'tower-m1', kind: 'tower', x: -5, z: -72, rot: 0, w: 20, d: 18, h: 92, style: 0 },
   { id: 'bakery', kind: 'shop', x: 20, z: -60, rot: 0, w: 12, d: 12, h: 8, sign: 'Crumb', color: '#f0d39a' },
   { id: 'hardware', kind: 'shop', x: 46, z: -62, rot: 0, w: 20, d: 16, h: 9, sign: 'Toolhouse', color: '#e8a56a' },
   // Market Street Südseite (Fronten nach −z)
   { id: 'cafe', kind: 'cafe', x: -50, z: -18, rot: Math.PI, w: 16, d: 12, h: 8, sign: 'Sunday Café', color: '#d7c3a8' },
-  { id: 'tower-m2', kind: 'tower', x: -20, z: -14, rot: Math.PI, w: 16, d: 16, h: 34 },
+  { id: 'tower-m2', kind: 'tower', x: -20, z: -14, rot: Math.PI, w: 16, d: 16, h: 58, style: 2 },
   { id: 'trattoria', kind: 'cafe', x: 10, z: -18, rot: Math.PI, w: 14, d: 12, h: 8, sign: 'Trattoria Sole', color: '#e6a07a' },
-  { id: 'tower-m3', kind: 'tower', x: 40, z: -12, rot: Math.PI, w: 18, d: 18, h: 48 },
+  { id: 'tower-m3', kind: 'tower', x: 40, z: -12, rot: Math.PI, w: 18, d: 18, h: 110, style: 3 },
   // Skyport
   { id: 'station', kind: 'station', x: 130, z: -48, rot: 0, w: 40, d: 14, h: 12, sign: 'Skyport' },
   { id: 'office', kind: 'office', x: 150, z: 12, rot: -Math.PI / 2, w: 24, d: 20, h: 38, sign: 'Commons' },
-  { id: 'tower-s1', kind: 'tower', x: 85, z: -70, rot: 0, w: 20, d: 20, h: 60 },
+  { id: 'tower-s1', kind: 'tower', x: 85, z: -72, rot: 0, w: 22, d: 22, h: 150, style: 1 },
   // Garden Homes (Westseite Fronten nach +x, Ostseite nach −x)
   { id: 'house-1', kind: 'house', x: 188, z: 20, rot: Math.PI / 2, w: 12, d: 10, h: 8 },
   { id: 'house-2', kind: 'house', x: 190, z: 48, rot: Math.PI / 2, w: 12, d: 10, h: 9 },
@@ -73,6 +73,22 @@ export const BUILDINGS: Building[] = [
   { id: 'campus-cafe', kind: 'cafe', x: 165, z: 112, rot: 0, w: 12, d: 10, h: 7, sign: 'Bean Lab', color: '#cfd8c1' },
   // Park-Kiosk
   { id: 'kiosk', kind: 'kiosk', x: -120, z: 40, rot: Math.PI / 2, w: 6, d: 6, h: 4, sign: 'Lake Kiosk' },
+];
+
+/** Luftspuren der Flugautos (x, Höhe, z). Türme halten Abstand davon. */
+export const AIR_LANES: { pts: [number, number, number][]; n: number; speed: number }[] = [
+  // über der Hauptachse, zwei Höhen in Gegenrichtung
+  { pts: [[-340, 22, 6], [-200, 24, -4], [-100, 26, -30], [0, 27, -40], [100, 26, -22], [200, 24, -6], [340, 22, -2]], n: 8, speed: 15 },
+  { pts: [[340, 34, -12], [200, 32, -16], [100, 34, -34], [0, 36, -48], [-100, 33, -42], [-200, 32, -14], [-340, 30, -6]], n: 8, speed: 17 },
+  // tief über der Market Street, langsam (gut zu sehen)
+  { pts: [[-90, 14, -36], [-40, 15, -42], [0, 15, -38], [40, 15, -42], [90, 14, -34], [130, 16, -10], [90, 18, 6], [0, 18, 4], [-90, 16, 0]], n: 5, speed: 9 },
+  // Nord–Süd über Skyport und Campus
+  { pts: [[120, 28, -260], [118, 30, -60], [140, 30, 40], [170, 28, 120], [190, 26, 260]], n: 5, speed: 14 },
+  { pts: [[40, 40, 260], [20, 42, 120], [0, 44, 0], [-20, 42, -120], [-40, 40, -260]], n: 5, speed: 16 },
+  // Schleife hoch über dem Park
+  { pts: [[-120, 48, -120], [-260, 50, -60], [-280, 52, 120], [-120, 50, 170], [-60, 48, 40]], n: 4, speed: 13 },
+  // hohe Expressspur rund um die Stadt
+  { pts: [[-300, 70, -230], [0, 75, -260], [300, 72, -230], [330, 74, 0], [300, 70, 230], [0, 68, 250], [-300, 72, 230], [-330, 70, 0]], n: 10, speed: 24 },
 ];
 
 // Szenario-Plätze. face: Blickrichtung (rad um y), 0 = Blick nach +z.
@@ -196,3 +212,38 @@ export function heightAt(x: number, z: number): number {
 }
 
 export const WATER_LEVEL = -0.9;
+
+// Verdichtung: zusätzliche Türme und Terrassenbauten überall dort, wo nichts im Weg ist (Wege, Plätze, See, Szenario-Orte,
+// Luftspuren, Park). Feste Zufallsfolge, damit die Stadt immer gleich aussieht.
+(function densify() {
+  let seed = 2126;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const placed: Building[] = [...BUILDINGS];
+  const free = (x: number, z: number, rad: number, tall: boolean) => {
+    if (x < BOUNDS.minX + rad + 6 || x > BOUNDS.maxX - rad - 6 || z < BOUNDS.minZ + rad + 6 || z > BOUNDS.maxZ - rad - 6) return false;
+    // Park bleibt Park (westlich), nur am äußersten Rand Bebauung
+    if (x < -88 && x > -262 && z > -160 && z < 172) return false;
+    if (Math.hypot((x - LAKE.x) / (LAKE.rx + 30), (z - LAKE.z) / (LAKE.rz + 30)) < 1 + rad / 40) return false;
+    for (const p of PATHS) if (distToPolyline(x, z, p.pts) < rad + p.w / 2 + 7) return false;
+    for (const p of PLAZAS) if (Math.hypot((x - p.x) / (p.rx + rad + 6), (z - p.z) / (p.rz + rad + 6)) < 1) return false;
+    for (const b of placed) if (Math.hypot(x - b.x, z - b.z) < rad + Math.hypot(b.w, b.d) / 2 + 9) return false;
+    for (const sp of Object.values(SPOTS)) if (Math.hypot(x - sp.x, z - sp.z) < rad + 14) return false;
+    for (const st of Object.values(STARTS)) if (Math.hypot(x - st.x, z - st.z) < rad + 25) return false;
+    if (tall) for (const l of AIR_LANES) if (distToPolyline(x, z, l.pts.map(([a, , c]) => [a, c] as V2)) < rad + 10) return false;
+    return true;
+  };
+  let n = 0;
+  for (let gz = BOUNDS.minZ; gz <= BOUNDS.maxZ; gz += 30) {
+    for (let gx = BOUNDS.minX; gx <= BOUNDS.maxX; gx += 30) {
+      const x = gx + (r() - 0.5) * 16, z = gz + (r() - 0.5) * 16;
+      const tall = r() < 0.55;
+      const w = tall ? 16 + r() * 10 : 18 + r() * 14, d = tall ? 16 + r() * 8 : 14 + r() * 10;
+      const rad = Math.hypot(w, d) / 2;
+      if (!free(x, z, rad, tall)) continue;
+      const b: Building = tall
+        ? { id: `fill-${n++}`, kind: 'tower', x, z, rot: Math.round(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.3, w, d, h: 55 + r() * 95, style: Math.floor(r() * 4) as 0 | 1 | 2 | 3 }
+        : { id: `fill-${n++}`, kind: 'office', x, z, rot: Math.round(r() * 4) * (Math.PI / 2), w, d, h: 12 + r() * 18 };
+      BUILDINGS.push(b); placed.push(b);
+    }
+  }
+})();

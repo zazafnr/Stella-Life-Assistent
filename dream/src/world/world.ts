@@ -218,7 +218,7 @@ export class World {
       dg.m.position.copy(h.position).addScaledVector(side, 0.9).add(new THREE.Vector3(Math.sin(dg.host.facing) * 0.6, Math.abs(Math.sin(dg.phase * 7)) * 0.02, Math.cos(dg.host.facing) * 0.6));
       dg.m.rotation.y = dg.host.facing + Math.PI / 2;
     }
-    this.director.update(dt, 0, cam, camDir, innerWidth, innerHeight);
+    this.director.update(dt, 0, cam, camDir, this.o.ov.canvas.clientWidth || innerWidth, this.o.ov.canvas.clientHeight || innerHeight);
     this.director.updateScreens();
     this.o.ov.cross.classList.toggle('on', !!this.director.focus);
     this.stars.update(dt);
@@ -313,6 +313,7 @@ export class World {
     this.o.gfx.renderer.dispose();
     this.o.gfx.renderer.forceContextLoss();
     ov.canvas.remove(); lids.draw(1); ov.bubbles.remove(); ov.hud.remove();
+    ov.framed(false); // hinter dem Weiß: Rahmen weg, damit beim Aufblenden die Website erscheint
     blurPage(1);
     await wait(200);
     await tween(1800, (t) => { blurPage(1 - t); ov.white.style.opacity = String(1 - t); }, ease.inOut);

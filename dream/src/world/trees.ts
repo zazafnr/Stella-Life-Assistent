@@ -1,7 +1,7 @@
 // Bäume mit ez-tree (MIT, prozedural): einige Varianten erzeugen, dann als InstancedMesh verteilen (Park, Gärten, Campus, Waldrand).
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
-import { surfaceAt, LAKE, BUILDINGS, rotX, rotZ, BOUNDS } from './layout';
+import { surfaceAt, LAKE, BUILDINGS, rotX, rotZ, BOUNDS, SPOTS, PATHS, distToPolyline } from './layout';
 import { ground } from './terrain';
 import type { Collider } from '../engine/player';
 
@@ -21,8 +21,38 @@ export interface Trees { group: THREE.Group; colliders: Collider[]; update(t: nu
 function rng(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
 /** Plätze für Bäume suchen: nicht auf Wegen, nicht im See, nicht in Häusern. */
+/** Straßenbäume in Pflanzringen: Market Street (zwei Reihen) und die Hauptachse (beide Seiten) */
+export const STREET_TREES: { x: number; z: number }[] = (() => {
+  const out: { x: number; z: number }[] = [];
+  const clear = (x: number, z: number) => {
+    for (const sp of Object.values(SPOTS)) if (Math.hypot(sp.x - x, sp.z - z) < 6) return false;
+    for (const b of BUILDINGS) {
+      const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
+      if (Math.abs(lx) < b.w / 2 + 3 && Math.abs(lz) < b.d / 2 + 3) return false;
+    }
+    for (const p of out) if (Math.hypot(p.x - x, p.z - z) < 9) return false;
+    return true;
+  };
+  for (let x = -74; x <= 64; x += 12) for (const dz of [-6.2, 6.2]) { const z = -40 + dz; if (clear(x, z)) out.push({ x, z }); }
+  const main = PATHS[0]!.pts;
+  for (let i = 0; i < main.length - 1; i++) {
+    const [ax, az] = main[i]!, [bx, bz] = main[i + 1]!;
+    const len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
+    for (let t = 9; t < len - 4; t += 17) for (const side of [-1, 1]) {
+      const x = ax + ((bx - ax) * t) / len + nx * side * 6.8, z = az + ((bz - az) * t) / len + nz * side * 6.8;
+      if (x > -95 && x < 75 && Math.abs(z + 40) < 12) continue; // Market Street hat eigene Reihen
+      if (Math.hypot((x - LAKE.x) / (LAKE.rx + 8), (z - LAKE.z) / (LAKE.rz + 8)) < 1) continue;
+      let onPath = false;
+      for (const p of PATHS.slice(1)) if (distToPolyline(x, z, p.pts) < p.w / 2 + 1) onPath = true;
+      if (!onPath && clear(x, z)) out.push({ x, z });
+    }
+  }
+  return out;
+})();
+
 function placements(): { x: number; z: number; v: number; s: number; r: number }[] {
   const out: { x: number; z: number; v: number; s: number; r: number }[] = [];
+  { const r0 = rng(7); for (const t of STREET_TREES) out.push({ x: t.x, z: t.z, v: r0() < 0.5 ? 1 : 2, s: r0() * 0.5, r: r0() * Math.PI * 2 }); }
   const r = rng(99);
   const ok = (x: number, z: number, minPaved = 0.05) => {
     if (surfaceAt(x, z).paved > minPaved) return false;
@@ -134,6 +164,7 @@ export function createTrees(): Trees {
     }
     slots.push(slot);
   });
+  for (const t of STREET_TREES) colliders.push({ x: t.x, z: t.z, r: 2.1 }); // Pflanzring
   // Nah/Fern neu verteilen, wenn sich der Spieler bewegt hat
   const last = new THREE.Vector3(1e9, 0, 0);
   const assign = (cam: THREE.Vector3) => {

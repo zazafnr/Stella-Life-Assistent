@@ -100,6 +100,16 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
         float hh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*45758.5); }
         float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x), mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x), f.y); }
         vec4 terrMix; vec3 terrN; float terrRough;
+        // große helle Steinplatten im Läuferverband (Plätze, Fußwege), wie im Zielbild
+        vec3 slabs(vec2 p, float sx, float sy, vec3 base, out float joint){
+          vec2 q = vec2(p.x/sx, p.y/sy);
+          float row = floor(q.y); q.x += mod(row, 2.0) * 0.5;
+          vec2 c = floor(q), f = fract(q);
+          float e = min(min(f.x, 1.0-f.x)*sx, min(f.y, 1.0-f.y)*sy);
+          joint = 1.0 - smoothstep(0.006, 0.02, e);
+          float t = hh(c + row*3.1);
+          return base * (0.9 + 0.17*t) * mix(vec3(1.0), vec3(1.02,0.99,0.95), hh(c*1.7));
+        }
         void terrain(){
           vec2 muv = (vW.xz - uExt.xy) / uExt.zw;
           vec4 m = texture2D(uMask, muv);
@@ -117,9 +127,18 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           vec3 col = mix(grass, sand, smoothstep(0.05, 0.45, m.b));
           vec3 nor = gnor; float rough = 0.95;
           vec3 pcol; vec3 pnor; float prough;
-          if (kind < 1.5) { vec2 uv = vW.xz/5.0; pcol = texture2D(sD,uv).rgb*vec3(1.05,1.03,1.0); pnor = texture2D(sN,uv).xyz*2.0-1.0; prough = 0.8; }
-          else if (kind < 2.5) { vec2 uv = vW.xz/3.2; pcol = texture2D(pD,uv).rgb*vec3(1.08,1.04,0.98); pnor = texture2D(pN,uv).xyz*2.0-1.0; prough = 0.7; }
-          else if (kind < 3.5) { vec2 uv = vW.xz/4.0; pcol = texture2D(pD,uv*0.8).rgb*vec3(1.12,1.07,0.98); pnor = texture2D(pN,uv*0.8).xyz*2.0-1.0; prough = 0.75; }
+          if (kind < 3.5) {
+            // Straßen gibt es 2126 nur für Fußgänger (Autos fliegen): große dunklere Platten; Plätze hell; Wege kleinteiliger
+            float j; float sm = kind < 1.5 ? 1.5 : kind < 2.5 ? 1.0 : 0.6;
+            vec3 base = kind < 1.5 ? vec3(0.36,0.35,0.34) : kind < 2.5 ? vec3(0.5,0.48,0.45) : vec3(0.47,0.45,0.41);
+            pcol = slabs(vW.xz, 1.6*sm, 0.8*sm, base, j);
+            float grain = dot(texture2D(pD, vW.xz/1.4).rgb, vec3(0.333));
+            pcol *= 0.86 + 0.3*grain;
+            pcol = mix(pcol, pcol*0.45, j);
+            pcol *= 0.94 + 0.1*macro;
+            pnor = normalize(mix(vec3(0.0,0.0,1.0), texture2D(pN, vW.xz/1.4).xyz*2.0-1.0, 0.18));
+            prough = mix(0.72, 0.95, j);
+          }
           else { vec2 uv = vW.xz/2.5; pcol = texture2D(vD,uv).rgb*vec3(0.6,0.54,0.45); pnor = texture2D(vN,uv).xyz*2.0-1.0; prough = 0.92; }
           col = mix(col, pcol, paved);
           nor = normalize(mix(nor, normalize(pnor), paved));
@@ -136,7 +155,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           normal = nw;
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-v1';
+  mat.customProgramCacheKey = () => 'terrain-v3';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';

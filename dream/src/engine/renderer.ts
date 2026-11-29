@@ -28,12 +28,14 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   renderer.info.autoReset = true;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.06, 2600);
+  // Größe der Bühne (die Welt füllt nicht das ganze Fenster, siehe ui/overlay.ts)
+  const size = () => ({ w: canvas.clientWidth || innerWidth, h: canvas.clientHeight || innerHeight });
+  const camera = new THREE.PerspectiveCamera(60, size().w / size().h, 0.06, 4200);
   camera.layers.enable(1); // Gras liegt auf Ebene 1 (nicht gespiegelt)
 
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   composer.addPass(new RenderPass(scene, camera));
-  const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
+  const ao = new N8AOPostPass(scene, camera, size().w, size().h);
   ao.configuration.aoRadius = 1.6;
   ao.configuration.distanceFalloff = 0.6;
   ao.configuration.intensity = 2.2;
@@ -43,10 +45,10 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   ao.setQualityMode('Medium');
   composer.addPass(ao);
 
-  const bloom = new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.82, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.72 });
+  const bloom = new BloomEffect({ intensity: 0.75, luminanceThreshold: 0.78, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.75 });
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
-  const grade = new HueSaturationEffect({ saturation: 0.12, hue: 0 });
-  const contrast = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.06 });
+  const grade = new HueSaturationEffect({ saturation: 0.26, hue: 0 });
+  const contrast = new BrightnessContrastEffect({ brightness: 0.01, contrast: 0.11 });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const smaa = new SMAAEffect({ preset: SMAAPreset.HIGH });
   composer.addPass(new EffectPass(camera, bloom, tone, grade, contrast, vignette));
@@ -58,7 +60,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
     setQuality(q) {
       quality = q; gfx.quality = q;
       // 4K-Bildschirme nicht in voller Auflösung: höchstens ~2,2 Mio. Pixel bei „high“
-      const fit = Math.sqrt(2_200_000 / (innerWidth * innerHeight));
+      const fit = Math.sqrt(2_200_000 / (size().w * size().h));
       const dpr = q === 'high' ? Math.min(devicePixelRatio, 1.5, fit) : q === 'medium' ? Math.min(1, fit * 0.85) : Math.min(0.75, fit * 0.7);
       renderer.setPixelRatio(dpr);
       ao.enabled = q !== 'low';
@@ -67,7 +69,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
       gfx.resize();
     },
     resize() {
-      const w = innerWidth, h = innerHeight;
+      const { w, h } = size();
       renderer.setSize(w, h, false);
       composer.setSize(w, h);
       camera.aspect = w / h;

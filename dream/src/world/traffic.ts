@@ -3,24 +3,46 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Audio } from '../engine/audio';
-import { SPOTS } from './layout';
+import { SPOTS, AIR_LANES } from './layout';
 import { ground } from './terrain';
 
 interface Car { obj: THREE.Object3D; curve: THREE.CatmullRomCurve3; u: number; speed: number; len: number; bob: number; }
 
-const LANES: { pts: [number, number, number][]; n: number; speed: number }[] = [
-  // über der Hauptachse, zwei Höhen in Gegenrichtung
-  { pts: [[-320, 22, 6], [-200, 24, -4], [-100, 26, -30], [0, 28, -40], [100, 26, -22], [200, 24, -6], [330, 22, -2]], n: 6, speed: 15 },
-  { pts: [[330, 34, -12], [200, 32, -16], [100, 34, -34], [0, 36, -52], [-100, 33, -42], [-200, 32, -14], [-320, 30, -6]], n: 6, speed: 17 },
-  // Nord–Süd über Skyport und Campus
-  { pts: [[120, 28, -240], [118, 30, -60], [140, 30, 40], [170, 28, 120], [190, 26, 240]], n: 4, speed: 14 },
-  { pts: [[40, 40, 240], [20, 42, 120], [0, 44, 0], [-20, 42, -120], [-40, 40, -240]], n: 4, speed: 16 },
-  // Schleife hoch über dem Park
-  { pts: [[-120, 48, -120], [-260, 50, -60], [-280, 52, 120], [-120, 50, 170], [-60, 48, 40]], n: 3, speed: 13 },
-];
+const LANES = AIR_LANES;
+
+/** ferne Flugautos: zwei instanzierte Meshes (Körper + Leuchtring), auf Kreisbahnen um die Stadt */
+class Swarm {
+  body: THREE.InstancedMesh; glow: THREE.InstancedMesh;
+  private orbits: { r: number; rz: number; y: number; a: number; w: number; lane: number }[] = [];
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(1, 1, 1);
+  constructor(scene: THREE.Scene, n: number) {
+    const g = new THREE.CapsuleGeometry(0.9, 2.6, 4, 10); g.rotateX(Math.PI / 2); g.scale(1, 0.55, 1);
+    this.body = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xdfe5ec, metalness: 0.8, roughness: 0.25 }), n);
+    const r = new THREE.TorusGeometry(1.0, 0.16, 6, 16); r.rotateX(Math.PI / 2); r.translate(0, -0.35, 0);
+    this.glow = new THREE.InstancedMesh(r, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.2, 3.0), toneMapped: false }), n);
+    let seed = 77; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < n; i++) {
+      const lane = Math.floor(rnd() * 6);
+      this.orbits.push({ r: 380 + lane * 70 + rnd() * 30, rz: 0.78, y: 55 + lane * 22 + rnd() * 10, a: rnd() * Math.PI * 2, w: (0.018 + rnd() * 0.01) * (lane % 2 ? 1 : -1), lane });
+    }
+    for (const im of [this.body, this.glow]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); }
+  }
+  update(dt: number) {
+    this.orbits.forEach((o, i) => {
+      o.a += o.w * dt;
+      this.p.set(Math.cos(o.a) * o.r, o.y + Math.sin(o.a * 3 + i) * 2, Math.sin(o.a) * o.r * o.rz);
+      const yaw = Math.atan2(-Math.sin(o.a) * Math.sign(o.w), Math.cos(o.a) * o.rz * Math.sign(o.w));
+      this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      this.m.compose(this.p, this.q, this.s);
+      this.body.setMatrixAt(i, this.m); this.glow.setMatrixAt(i, this.m);
+    });
+    this.body.instanceMatrix.needsUpdate = true; this.glow.instanceMatrix.needsUpdate = true;
+  }
+}
 
 export class Traffic {
   cars: Car[] = [];
+  private swarm: Swarm | null = null;
   private loader = new GLTFLoader();
   private hums: { pn: PannerNode; g: GainNode; car: Car | null }[] = [];
   private bus: { obj: THREE.Object3D; t: number } | null = null;
@@ -29,6 +51,7 @@ export class Traffic {
   constructor(private scene: THREE.Scene, private audio: Audio) { this.loader.setMeshoptDecoder(MeshoptDecoder); }
 
   async load(base: string) {
+    this.swarm = new Swarm(this.scene, 140);
     const g = await this.loader.loadAsync(`${base}/models/vehicles.glb`).catch(() => null);
     if (!g) return;
     const get = (n: string) => g.scene.getObjectByName(n);
@@ -82,6 +105,7 @@ export class Traffic {
   }
 
   update(dt: number, cam: THREE.Vector3) {
+    this.swarm?.update(dt);
     const p = new THREE.Vector3(), tan = new THREE.Vector3();
     for (const car of this.cars) {
       car.u += (car.speed * dt) / car.len;

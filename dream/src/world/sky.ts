@@ -11,13 +11,14 @@ export interface SkyRig {
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): SkyRig {
   const sky = new Sky();
   sky.scale.setScalar(4500);
+  deepen(sky.material, 0.62);
   const u = sky.material.uniforms;
-  u.turbidity!.value = 2.4;
-  u.rayleigh!.value = 1.6;
-  u.mieCoefficient!.value = 0.0045;
+  u.turbidity!.value = 1.4;
+  u.rayleigh!.value = 2.1;
+  u.mieCoefficient!.value = 0.0024;
   u.mieDirectionalG!.value = 0.82;
   // Vormittag, Sonne im Südosten
-  const elevation = 38, azimuth = 140;
+  const elevation = 34, azimuth = 140;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
   u.sunPosition!.value.copy(sunDir);
   scene.add(sky);
@@ -29,6 +30,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   const skyEnv = new Sky(); skyEnv.scale.setScalar(1000);
+  deepen(skyEnv.material, 0.72);
   Object.assign(skyEnv.material.uniforms.sunPosition!.value, sunDir);
   for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG'] as const) skyEnv.material.uniforms[k]!.value = u[k]!.value;
   envScene.add(skyEnv);
@@ -36,40 +38,47 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   const ground = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4f5a3a, side: THREE.BackSide }));
   envScene.add(ground);
   scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-  scene.environmentIntensity = 0.7;
+  scene.environmentIntensity = 0.95;
   pmrem.dispose();
 
-  scene.fog = new THREE.FogExp2(0xb9d1ea, 0.0012);
+  scene.fog = new THREE.FogExp2(0xa9c8ea, 0.00048);
 
-  const sun = new THREE.DirectionalLight(0xfff0d6, 4.2);
+  const sun = new THREE.DirectionalLight(0xffeccc, 5.0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
-  sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400;
+  sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 1; sc.far = 700;
   sun.shadow.bias = -0.00025;
   sun.shadow.normalBias = 0.035;
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
-  const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x4a5a32, 0.35);
+  const hemi = new THREE.HemisphereLight(0xc4dcff, 0x5a6440, 0.9);
   scene.add(hemi);
 
-  const texel = 140 / 4096;
+  const texel = 220 / 4096;
   return {
     sun, sunDir,
     update(dt, focus) {
       // Schattenkamera folgt dem Spieler, auf Texel gerastet (kein Flimmern)
       const fx = Math.round(focus.x / texel) * texel, fz = Math.round(focus.z / texel) * texel;
       sun.target.position.set(fx, 0, fz);
-      sun.position.set(fx + sunDir.x * 200, sunDir.y * 200, fz + sunDir.z * 200);
+      sun.position.set(fx + sunDir.x * 320, sunDir.y * 320, fz + sunDir.z * 320);
       (clouds.material as THREE.ShaderMaterial).uniforms.uTime!.value += dt;
       clouds.position.set(focus.x, 0, focus.z);
     },
   };
 }
 
+/** Himmel kräftiger und dunkler blau (wie im Zielbild statt milchig): Helligkeit runter, Sättigung rauf */
+function deepen(mat: THREE.ShaderMaterial, gain: number) {
+  mat.fragmentShader = mat.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );',
+    `float l = dot(retColor, vec3(0.2126, 0.7152, 0.0722)); retColor = max(vec3(0.0), mix(vec3(l), retColor, 1.35)) * ${gain.toFixed(2)}; gl_FragColor = vec4( retColor, 1.0 );`);
+  mat.needsUpdate = true;
+}
+
 function cloudLayer(): THREE.Mesh {
-  const geo = new THREE.SphereGeometry(1800, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const geo = new THREE.SphereGeometry(3600, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
     uniforms: { uTime: { value: 0 } },

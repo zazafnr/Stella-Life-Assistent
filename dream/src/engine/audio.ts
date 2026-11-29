@@ -68,7 +68,8 @@ export class Audio {
     void this.resume();
     if (!this.started) this.startAmbience();
     const g = this.master.gain, t = this.ctx.currentTime;
-    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(1, t + seconds);
+    // ?mute in der Adresse: stumm (für Tests)
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(/[?&]mute\b/.test(location.search) ? 0 : 1, t + seconds);
   }
   fadeOut(seconds: number) {
     const g = this.master.gain, t = this.ctx.currentTime;
