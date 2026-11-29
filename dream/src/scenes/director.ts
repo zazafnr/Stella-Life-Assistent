@@ -26,7 +26,45 @@ export class Director {
   played = new Set<string>();
   focus: Person | null = null;
 
-  constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private layer: HTMLElement, private audio: Audio, private stars: ShootingStars, private base: string) {}
+  /** Bildschirm-Vergrößerung neben der Person, wenn man nah dran ist (sonst ist das Handy zu klein zum Lesen) */
+  private peek: HTMLDivElement;
+  private peekOf: string | null = null;
+
+  constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private layer: HTMLElement, private audio: Audio, private stars: ShootingStars, private base: string) {
+    if (!document.getElementById('dream-peek-style')) {
+      const st = document.createElement('style'); st.id = 'dream-peek-style';
+      st.textContent = `#dream-root .d-peek{position:absolute;left:0;top:0;width:150px;height:319px;border-radius:24px;padding:6px;background:#c3c6cc;box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(255,255,255,.6);opacity:0;transition:opacity .35s;pointer-events:none;will-change:transform}
+#dream-root .d-peek canvas{width:100%;height:100%;border-radius:19px;display:block;background:#fff}
+#dream-root .d-peek::before{content:'';position:absolute;top:11px;left:50%;width:40px;height:10px;margin-left:-20px;border-radius:6px;background:#111;z-index:2}`;
+      document.head.appendChild(st);
+    }
+    this.peek = document.createElement('div'); this.peek.className = 'd-peek';
+    layer.appendChild(this.peek);
+  }
+
+  private updatePeek(cam: THREE.Vector3, w: number, h: number) {
+    let best: Person | null = null;
+    for (const p of this.persons.values()) {
+      if (!p.phone || !p.phone.mesh.visible || p.distToPlayer > 6.5 || !this.screens.has(p.id)) continue;
+      if (!best || p.distToPlayer < best.distToPlayer) best = p;
+    }
+    if (!best) { this.peek.style.opacity = '0'; return; }
+    const wp = best.phone!.mesh.getWorldPosition(new THREE.Vector3());
+    const v = wp.clone().project(this.camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { this.peek.style.opacity = '0'; return; }
+    if (this.peekOf !== best.id) {
+      this.peekOf = best.id;
+      this.peek.querySelector('canvas')?.remove();
+      this.peek.appendChild(this.screens.get(best.id)!.canvas);
+    }
+    const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
+    const scale = Math.max(0.75, Math.min(1.15, 3.2 / Math.max(1, best.distToPlayer)));
+    const x = Math.min(w - 170 * scale, sx + 70), y = Math.max(10, Math.min(h - 330 * scale, sy - 150 * scale));
+    this.peek.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(${scale.toFixed(3)})`;
+    this.peek.style.transformOrigin = '0 0';
+    this.peek.style.opacity = String(Math.max(0, Math.min(1, (6.5 - best.distToPlayer) / 1.5)));
+    void cam;
+  }
 
   async load(loader: PeopleLoader, onProgress: (p: number) => void, only?: Set<string>) {
     try { const r = await fetch(`${this.base}/voices/manifest.json`); if (r.ok) this.manifest = await r.json(); } catch { /* stumm */ }
@@ -88,6 +126,7 @@ export class Director {
   /** jedes Frame: Auslöser prüfen, Blasen bewegen */
   update(dt: number, now: number, cam: THREE.Vector3, camDir: THREE.Vector3, w: number, h: number) {
     for (const b of this.bubbles) b.update(now, this.camera, w, h);
+    this.updatePeek(cam, w, h);
     // auf wen schaut der Spieler?
     let best: { g: Group; p: Person; score: number } | null = null;
     for (const g of this.groups) {
@@ -242,7 +281,7 @@ export class Director {
 
   updateScreens() { for (const s of this.screens.values()) s.draw(); }
 
-  dispose() { for (const b of this.bubbles) b.close(); }
+  dispose() { for (const b of this.bubbles) b.close(); this.peek.remove(); }
 }
 
 function arrange(i: number, n: number, face: number): [number, number, number] {

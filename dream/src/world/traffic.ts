@@ -52,7 +52,7 @@ export class Traffic {
 
   async load(base: string) {
     this.swarm = new Swarm(this.scene, 140);
-    const g = await this.loader.loadAsync(`${base}/models/vehicles.glb`).catch(() => null);
+    const g = await this.loader.loadAsync(`${base}/models/vehicles-v2.glb`).catch(() => null);
     if (!g) return;
     const get = (n: string) => g.scene.getObjectByName(n);
     const prep = (o: THREE.Object3D) => {
@@ -61,7 +61,7 @@ export class Traffic {
       c.traverse((m) => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.receiveShadow = true; } });
       return c;
     };
-    const cars = ['car_coral', 'car_mint', 'car_pearl', 'car_sky', 'car_lemon', 'car_plum'].map(get).filter(Boolean) as THREE.Object3D[];
+    const cars = ['car_silver', 'car_white', 'car_graphite', 'car_blue', 'car_champagne', 'car_silver2'].map(get).filter(Boolean) as THREE.Object3D[];
     let k = 0;
     for (const lane of LANES) {
       const curve = new THREE.CatmullRomCurve3(lane.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');

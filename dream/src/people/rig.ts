@@ -200,8 +200,9 @@ export class Rig {
       }
       if (isPhoneArm) {
         // Handy vor die Brust, Unterarm schräg nach oben
-        this.aim(up, fore, bd(side * 0.18, -0.92, 0.32), this.phone);
-        this.aim(fore, hand, bd(-0.38, 0.42, 0.82), this.phone);
+        // Handy höher vor der Brust, Bildschirm leicht nach außen gedreht (damit man ihn von vorn sieht)
+        this.aim(up, fore, bd(side * 0.2, -0.88, 0.4), this.phone);
+        this.aim(fore, hand, bd(-0.3, 0.62, 0.72), this.phone);
         this.aim(hand, fing, bd(-0.25, 0.55, 0.3), this.phone * 0.8);
       } else {
         this.aim(hand, fing, bd(side * 0.05, -1, 0.15), 0.7);

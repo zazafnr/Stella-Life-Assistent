@@ -78,9 +78,9 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
       .replace('#include <common>', `#include <common>
         varying float vT; varying float vVar; varying float vShade;`)
       .replace('#include <color_fragment>', `
-        vec3 root = vec3(0.045, 0.09, 0.02);
-        vec3 tip = mix(vec3(0.20, 0.38, 0.07), vec3(0.32, 0.45, 0.10), vVar);
-        tip = mix(tip, vec3(0.16, 0.33, 0.09), vShade*0.7);
+        vec3 root = vec3(0.03, 0.10, 0.025);
+        vec3 tip = mix(vec3(0.16, 0.46, 0.08), vec3(0.26, 0.56, 0.11), vVar);
+        tip = mix(tip, vec3(0.12, 0.38, 0.08), vShade*0.7);
         diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 1.0, vT));
       `)
       // Halme leicht durchscheinend: Licht von hinten aufhellen

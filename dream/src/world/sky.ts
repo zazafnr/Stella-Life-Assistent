@@ -18,7 +18,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   u.mieCoefficient!.value = 0.0024;
   u.mieDirectionalG!.value = 0.82;
   // Vormittag, Sonne im Südosten
-  const elevation = 34, azimuth = 140;
+  const elevation = 27, azimuth = 140; // tiefer, goldener Vormittag wie im Zielbild
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elevation), THREE.MathUtils.degToRad(azimuth));
   u.sunPosition!.value.copy(sunDir);
   scene.add(sky);
@@ -43,7 +43,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
 
   scene.fog = new THREE.FogExp2(0xa9c8ea, 0.00048);
 
-  const sun = new THREE.DirectionalLight(0xffeccc, 5.0);
+  const sun = new THREE.DirectionalLight(0xffdca8, 5.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
@@ -53,7 +53,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
-  const hemi = new THREE.HemisphereLight(0xc4dcff, 0x5a6440, 0.9);
+  const hemi = new THREE.HemisphereLight(0xd6dfec, 0x8a7656, 0.75);
   scene.add(hemi);
 
   const texel = 220 / 4096;

@@ -48,7 +48,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   const bloom = new BloomEffect({ intensity: 0.75, luminanceThreshold: 0.78, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.75 });
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
   const grade = new HueSaturationEffect({ saturation: 0.26, hue: 0 });
-  const contrast = new BrightnessContrastEffect({ brightness: 0.01, contrast: 0.11 });
+  const contrast = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.14 });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.42 });
   const smaa = new SMAAEffect({ preset: SMAAPreset.HIGH });
   composer.addPass(new EffectPass(camera, bloom, tone, grade, contrast, vignette));

@@ -84,7 +84,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
     dD: T('dirt_diff', true),
   };
 
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.45 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uMask: { value: mTex }, uExt: { value: ext },
@@ -119,7 +119,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           // Gras: zwei Maßstäbe gegen Kachelmuster
           vec2 g1 = vW.xz/6.0, g2 = vW.xz/17.0 + 0.37;
           vec3 grass = mix(texture2D(gD,g1).rgb, texture2D(gD,g2).rgb, 0.45);
-          grass *= mix(vec3(0.78,0.92,0.62), vec3(1.05,1.08,0.8), macro);
+          grass *= mix(vec3(0.62,0.95,0.5), vec3(0.8,1.1,0.6), macro);
           vec3 gnor = normalize(mix(texture2D(gN,g1).xyz, texture2D(gN,g2).xyz, 0.5)*2.0-1.0);
           vec3 dirt = texture2D(dD, vW.xz/3.0).rgb;
           // heller warmer Sand, zum Wasser hin nass und dunkler
@@ -130,7 +130,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           if (kind < 3.5) {
             // Straßen gibt es 2126 nur für Fußgänger (Autos fliegen): große dunklere Platten; Plätze hell; Wege kleinteiliger
             float j; float sm = kind < 1.5 ? 1.5 : kind < 2.5 ? 1.0 : 0.6;
-            vec3 base = kind < 1.5 ? vec3(0.36,0.35,0.34) : kind < 2.5 ? vec3(0.5,0.48,0.45) : vec3(0.47,0.45,0.41);
+            vec3 base = kind < 1.5 ? vec3(0.4,0.37,0.33) : kind < 2.5 ? vec3(0.56,0.51,0.45) : vec3(0.52,0.47,0.41);
             pcol = slabs(vW.xz, 1.6*sm, 0.8*sm, base, j);
             float grain = dot(texture2D(pD, vW.xz/1.4).rgb, vec3(0.333));
             pcol *= 0.86 + 0.3*grain;

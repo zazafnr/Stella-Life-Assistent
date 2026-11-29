@@ -2,7 +2,7 @@
 
     /opt/tools/blender-4.5.9-linux-x64/blender -b -P dream/blender/models.py -- <ausgabe-ordner>
 
-Erzeugt vehicles.glb (Flugautos, Sky-Bus, Müllauto, Lieferwagen) und props.glb (Bank, Rollstuhl, Laterne, Fahrradständer, Pflanzkübel).
+Erzeugt vehicles-v2.glb (Flugautos, Sky-Bus, Müllauto, Lieferwagen) und props.glb (Bank, Rollstuhl, Laterne, Fahrradständer, Pflanzkübel).
 Jedes Modell ist ein eigenes Wurzelobjekt mit Namen; die Welt (world/traffic.ts, world/props.ts) klont sie.
 Weiche Formen über Subdivision + Bevel, Materialien als Principled BSDF (glTF-kompatibel).
 """
@@ -60,6 +60,13 @@ def mats():
     M['glow'] = mat('glow_cyan', srgb('#a8f0ff'), 0.3, 0.0, emit=srgb('#8fe8ff'), emit_strength=6.0)
     M['glowwarm'] = mat('glow_warm', srgb('#fff0cf'), 0.3, 0.0, emit=srgb('#ffe3a8'), emit_strength=5.0)
     M['glowpink'] = mat('glow_pink', srgb('#ffc0dc'), 0.3, 0.0, emit=srgb('#ff9ccb'), emit_strength=5.0)
+    M['glowwhite'] = mat('glow_white', srgb('#ffffff'), 0.3, 0.0, emit=srgb('#f4f8ff'), emit_strength=8.0)
+    M['glowred'] = mat('glow_red', srgb('#ff4a5c'), 0.3, 0.0, emit=srgb('#ff3048'), emit_strength=6.0)
+    M['silver'] = mat('paint_silver', srgb('#c3c8cf'), 0.18, 0.85)
+    M['graphite'] = mat('paint_graphite', srgb('#3a3e45'), 0.22, 0.7)
+    M['deepblue'] = mat('paint_deepblue', srgb('#1f3d6b'), 0.2, 0.6)
+    M['champagne'] = mat('paint_champagne', srgb('#d8c7a6'), 0.2, 0.75)
+    M['pearlwhite'] = mat('paint_pearlwhite', srgb('#f4f4f2'), 0.15, 0.25)
     M['seat'] = mat('fabric_seat', srgb('#4a4f63'), 0.9, 0.0)
     M['leaf'] = mat('leaf', srgb('#4e7d36'), 0.85, 0.0)
     M['soil'] = mat('soil', srgb('#4a3625'), 0.95, 0.0)
@@ -153,16 +160,67 @@ def group(name, parts):
 
 
 # ── Fahrzeuge ── (Blender: z oben, −y vorne; der glTF-Export dreht nach y-oben)
+def shaped(name, size, loc, material, fn, cuts=4, subdiv=2):
+    """Würfel mit Unterteilung → Form über fn(co) → Subdivision: kontrollierte, glatte Karosserieformen"""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    o = bpy.context.active_object; o.name = name
+    o.scale = size
+    bpy.ops.object.transform_apply(scale=True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.subdivide(number_cuts=cuts)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for v in o.data.vertices:
+        v.co = fn(v.co)
+    o.location = loc
+    bpy.ops.object.transform_apply(location=True)
+    add_mod(o, 'SUBSURF', levels=subdiv, render_levels=subdiv)
+    apply_mods(o)
+    o.data.materials.append(material)
+    shade_smooth(o, 60)
+    return o
+
+
+def clamp(x, a=0.0, b=1.0):
+    return max(a, min(b, x))
+
+
 def flying_car(name, paint):
-    body = blob(name + '_body', (1.9, 4.2, 1.0), (0, 0, 0.55), paint, 3,
-                squash=lambda c: Vector((c.x * (1 - 0.18 * (c.y + 0.5)), c.y, c.z * (0.75 if c.z < 0 else 1.0) - (0.12 if c.y > 0.3 else 0))))
-    canopy = blob(name + '_canopy', (1.45, 2.1, 0.75), (0, -0.35, 1.05), M['glass'], 3,
-                  squash=lambda c: Vector((c.x, c.y, max(c.z, -0.1))))
-    ring = torus(name + '_glow', 0.85, 0.06, (0, 0, 0.08), M['glow'], scale=(1.0, 2.0, 0.6))
-    l1 = box(name + '_lightF', (1.2, 0.05, 0.08), (0, -2.08, 0.62), M['glowwarm'], 0.02)
-    l2 = box(name + '_lightR', (1.3, 0.05, 0.07), (0, 2.06, 0.7), M['glowpink'], 0.02)
-    fins = [box(name + f'_fin{i}', (0.08, 0.9, 0.35), (s * 0.92, 1.35, 0.95), paint, 0.03, rot=(math.radians(-18), 0, s * math.radians(12))) for i, s in enumerate((-1, 1))]
-    return group(name, [body, canopy, ring, l1, l2, *fins])
+    """Flugauto 2126 wie im Zielbild: sportliches Coupé, dunkle Glaskuppel, vier große senkrechte Leuchtringe als „Räder“
+    in Radkästen, LED-Leisten vorne/hinten. Blender: −y vorne, z oben."""
+    L, W, H = 4.7, 2.0, 1.05
+    def body_fn(c):
+        f = clamp((-c.y - 0.4) / 1.95)          # Bug: lange, flache Haube
+        r = clamp((c.y - 1.5) / 0.85)           # Heck
+        x = c.x * (1 - 0.14 * f * f - 0.05 * r)
+        z = c.z
+        if z > 0: z = z * (1 - 0.82 * f ** 1.3) - 0.05 * r
+        else: z = z * 0.8 + 0.18 * f * f
+        # Radkästen: unten an den Rädern eingezogen
+        for wy in (-1.45, 1.45):
+            d = abs(c.y - wy)
+            if d < 0.55 and z < 0.05 and abs(c.x) > 0.6:
+                z += (0.55 - d) * 0.5
+        return Vector((x, c.y, z))
+    body = shaped(name + '_body', (W, L, H), (0, 0, 0.72), paint, body_fn, cuts=6, subdiv=2)
+    def canopy_fn(c):
+        f = clamp((-c.y + 0.2) / 1.1)   # vorne flacher (Windschutzscheibe)
+        r = clamp((c.y - 0.5) / 0.8)
+        return Vector((c.x * (1 - 0.22 * clamp(c.z / 0.3)), c.y, max(c.z * (1 - 0.6 * f - 0.4 * r), -0.05)))
+    canopy = shaped(name + '_canopy', (1.62, 2.6, 0.9), (0, 0.1, 1.2), M['glass'], canopy_fn, cuts=4, subdiv=2)
+    parts = [body, canopy]
+    # Räder: senkrechte Ringe (Achse quer), dunkle Scheibe innen, cyan Leuchtring außen
+    for i, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)]):
+        x, y = sx * 0.9, sy * 1.45
+        parts.append(cyl(name + f'_disc{i}', 0.36, 0.22, (x, y, 0.42), M['dark'], rot=(0, math.radians(90), 0), verts=32, bevel=0.03))
+        parts.append(torus(name + f'_glow{i}', 0.38, 0.045, (x + sx * 0.08, y, 0.42), M['glow'], rot=(0, math.radians(90), 0)))
+        parts.append(torus(name + f'_rim{i}', 0.42, 0.05, (x + sx * 0.04, y, 0.42), M['chrome'], rot=(0, math.radians(90), 0)))
+    parts.append(box(name + '_lightF', (1.5, 0.05, 0.04), (0, -2.3, 0.62), M['glowwhite'], 0.02))
+    parts.append(box(name + '_lightR', (1.8, 0.05, 0.06), (0, 2.34, 0.98), M['glowred'], 0.02))
+    for s in (-1, 1):
+        parts.append(box(name + f'_trim{s}', (0.02, 2.2, 0.03), (s * 1.0, 0.0, 0.78), M['glow'], 0.01))
+    parts.append(box(name + '_under', (1.1, 2.4, 0.03), (0, 0, 0.22), M['glow'], 0.01))
+    return group(name, parts)
 
 
 def sky_bus():
@@ -281,12 +339,12 @@ def export(path, roots):
 def main():
     os.makedirs(OUT, exist_ok=True)
     reset(); mats()
-    cars = [flying_car('car_coral', M['coral']), flying_car('car_mint', M['mint']), flying_car('car_pearl', M['pearl']),
-            flying_car('car_sky', M['sky']), flying_car('car_lemon', M['lemon']), flying_car('car_plum', M['plum'])]
+    cars = [flying_car('car_silver', M['silver']), flying_car('car_white', M['pearlwhite']), flying_car('car_graphite', M['graphite']),
+            flying_car('car_blue', M['deepblue']), flying_car('car_champagne', M['champagne']), flying_car('car_silver2', M['silver'])]
     others = [sky_bus(), garbage_truck(), delivery_van()]
     for i, r in enumerate(cars + others):
         r.location = (i * 16, 0, 0)  # beim Export nebeneinander; Welt setzt Position neu
-    export(os.path.join(OUT, 'vehicles.glb'), cars + others)
+    export(os.path.join(OUT, 'vehicles-v2.glb'), cars + others)
     reset(); mats()
     props = [bench(), wheelchair(), lamp(), bike_rack(), planter(), picnic_blanket()]
     for i, r in enumerate(props):

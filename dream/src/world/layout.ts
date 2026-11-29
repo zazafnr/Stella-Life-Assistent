@@ -197,7 +197,7 @@ export function heightAt(x: number, z: number): number {
   const n = Math.sin(x * 0.011) * Math.cos(z * 0.013) * 3.2 + Math.sin(x * 0.027 + 1.3) * Math.sin(z * 0.021 + 0.4) * 1.4 + Math.sin((x + z) * 0.05) * 0.35;
   // Ränder steigen an (natürliche Begrenzung)
   const ex = Math.max(0, Math.abs(x) - 275) / 50, ez = Math.max(0, Math.abs(z) - 175) / 40;
-  const rim = (ex * ex + ez * ez) * 7;
+  const rim = (ex * ex + ez * ez) * 0.3; // nur leicht: draußen geht die Stadt weiter
   const pv = surfaceAt(x, z).paved;
   let h = n * (1 - pv * 0.85) + rim;
   // See: ruhiges Becken. Wasserlinie genau am Ellipsenrand (ld = 1), sanfter Uferhang, Hügel erst weiter draußen
@@ -221,23 +221,24 @@ export const WATER_LEVEL = -0.9;
   const placed: Building[] = [...BUILDINGS];
   const free = (x: number, z: number, rad: number, tall: boolean) => {
     if (x < BOUNDS.minX + rad + 6 || x > BOUNDS.maxX - rad - 6 || z < BOUNDS.minZ + rad + 6 || z > BOUNDS.maxZ - rad - 6) return false;
-    // Park bleibt Park (westlich), nur am äußersten Rand Bebauung
-    if (x < -88 && x > -262 && z > -160 && z < 172) return false;
+    // Park: See mit Wiesen und Lichtungen bleibt frei
+    if (Math.hypot((x - LAKE.x) / (LAKE.rx + 62), (z - LAKE.z) / (LAKE.rz + 58)) < 1) return false;
+    if (Math.hypot(x + 150, z - 10) < 40 || Math.hypot(x + 210, z - 130) < 30 || Math.hypot(x + 120, z - 120) < 30) return false;
     if (Math.hypot((x - LAKE.x) / (LAKE.rx + 30), (z - LAKE.z) / (LAKE.rz + 30)) < 1 + rad / 40) return false;
-    for (const p of PATHS) if (distToPolyline(x, z, p.pts) < rad + p.w / 2 + 7) return false;
-    for (const p of PLAZAS) if (Math.hypot((x - p.x) / (p.rx + rad + 6), (z - p.z) / (p.rz + rad + 6)) < 1) return false;
-    for (const b of placed) if (Math.hypot(x - b.x, z - b.z) < rad + Math.hypot(b.w, b.d) / 2 + 9) return false;
-    for (const sp of Object.values(SPOTS)) if (Math.hypot(x - sp.x, z - sp.z) < rad + 14) return false;
+    for (const p of PATHS) if (distToPolyline(x, z, p.pts) < rad + p.w / 2 + 4) return false;
+    for (const p of PLAZAS) if (Math.hypot((x - p.x) / (p.rx + rad + 4), (z - p.z) / (p.rz + rad + 4)) < 1) return false;
+    for (const b of placed) if (Math.hypot(x - b.x, z - b.z) < rad + Math.hypot(b.w, b.d) / 2 + 4) return false;
+    for (const sp of Object.values(SPOTS)) if (Math.hypot(x - sp.x, z - sp.z) < rad + 10) return false;
     for (const st of Object.values(STARTS)) if (Math.hypot(x - st.x, z - st.z) < rad + 25) return false;
     if (tall) for (const l of AIR_LANES) if (distToPolyline(x, z, l.pts.map(([a, , c]) => [a, c] as V2)) < rad + 10) return false;
     return true;
   };
   let n = 0;
-  for (let gz = BOUNDS.minZ; gz <= BOUNDS.maxZ; gz += 30) {
-    for (let gx = BOUNDS.minX; gx <= BOUNDS.maxX; gx += 30) {
-      const x = gx + (r() - 0.5) * 16, z = gz + (r() - 0.5) * 16;
+  for (let gz = BOUNDS.minZ; gz <= BOUNDS.maxZ; gz += 21) {
+    for (let gx = BOUNDS.minX; gx <= BOUNDS.maxX; gx += 21) {
+      const x = gx + (r() - 0.5) * 10, z = gz + (r() - 0.5) * 10;
       const tall = r() < 0.55;
-      const w = tall ? 16 + r() * 10 : 18 + r() * 14, d = tall ? 16 + r() * 8 : 14 + r() * 10;
+      const w = tall ? 14 + r() * 10 : 14 + r() * 14, d = tall ? 14 + r() * 8 : 12 + r() * 10;
       const rad = Math.hypot(w, d) / 2;
       if (!free(x, z, rad, tall)) continue;
       const b: Building = tall
@@ -246,4 +247,26 @@ export const WATER_LEVEL = -0.9;
       BUILDINGS.push(b); placed.push(b);
     }
   }
+})();
+
+/** Äußerer Stadtring knapp außerhalb der Grenze (nicht begehbar, aber sichtbar): Türme und Terrassenbauten statt Wald und Hügel */
+export const OUTER: Building[] = (() => {
+  let seed = 4242;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out: Building[] = [];
+  for (let ring = 0; ring < 3; ring++) {
+    const k = 1.07 + ring * 0.11;
+    const n = 46 + ring * 8;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + r() * 0.5) / n) * Math.PI * 2;
+      const x = Math.cos(a) * (BOUNDS.maxX + 12) * k, z = Math.sin(a) * (BOUNDS.maxZ + 12) * k * 1.05;
+      const tall = r() < 0.4 + ring * 0.2;
+      const w = 16 + r() * 16, d = 14 + r() * 12;
+      if (out.some((b) => Math.hypot(b.x - x, b.z - z) < (Math.hypot(w, d) + Math.hypot(b.w, b.d)) / 2 + 3)) continue;
+      out.push(tall
+        ? { id: `outer-${ring}-${i}`, kind: 'tower', x, z, rot: -a + Math.PI / 2, w, d, h: 50 + r() * 90 + ring * 30, style: Math.floor(r() * 4) as 0 | 1 | 2 | 3 }
+        : { id: `outer-${ring}-${i}`, kind: 'office', x, z, rot: -a + Math.PI / 2, w, d, h: 14 + r() * 22 });
+    }
+  }
+  return out;
 })();

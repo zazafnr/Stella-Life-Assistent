@@ -213,7 +213,7 @@ export function terrace(parts: Parts, o: TerraceOpts, rnd: () => number): { top:
     const edge = outline(w - 0.9, d - 0.9, Math.max(0.3, R - 0.45), 2.4);
     for (const [x, z] of edge) if (rnd() < green * 0.7) bush(parts, x, y + fh, z + cz, 0.55, rnd);
     const hang = outline(w - 0.1, d - 0.1, Math.max(0.3, R - 0.05), 1.15).map(([x, z, nx, nz]) => [x, z + cz, nx, nz] as [number, number, number, number]);
-    if (f > 0 || !o.shopFront) vines(parts, hang, y + fh - 0.6, rnd, green * 0.55, 4 + Math.round(green * 4));
+    if (f > 0 || !o.shopFront) vines(parts, hang, y + fh - 0.6, rnd, green * 0.78, 4 + Math.round(green * 5));
   }
   // Dach: Garten, Bäumchen, Solar
   const top = floors * fh;

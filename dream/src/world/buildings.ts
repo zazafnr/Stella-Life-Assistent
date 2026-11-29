@@ -99,7 +99,7 @@ export function createBuildings(): THREE.Group {
         break;
       }
       case 'shop': case 'cafe': {
-        terrace(parts, { w: b.w, d: b.d, h: Math.max(b.h, 8), fh: 3.8, round: Math.min(b.w, b.d) * 0.3, setback: 1.1, greenery: 0.75, shopFront: true }, rnd);
+        terrace(parts, { w: b.w, d: b.d, h: Math.max(b.h * 2.2, 15), fh: 3.8, round: Math.min(b.w, b.d) * 0.3, setback: 1.1, greenery: 0.75, shopFront: true }, rnd);
         if (b.kind === 'cafe') {
           for (let i = 0; i < 3; i++) {
             const x = -b.w / 2 + 2.5 + i * ((b.w - 5) / 2), z = b.d / 2 + 5.5;
@@ -152,8 +152,33 @@ export function createBuildings(): THREE.Group {
     const y = ground(t.x, t.z) - 0.02;
     place(all, parts, new THREE.Matrix4().makeTranslation(t.x, y, t.z), y, 3.8);
   }
+  group.add(fountain(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r, mats));
   addMerged(group, all, mats, true);
   return group;
+}
+
+/** Brunnen an der Skyport Plaza: rundes Becken mit weißem Rand, Lichtring, spiegelndem Wasser und Fontänen */
+export const FOUNTAIN = { x: 103, z: -3, r: 5 };
+function fountain(x: number, z: number, r: number, mats: Record<Part, THREE.Material>): THREE.Group {
+  const g = new THREE.Group(); g.name = 'fountain';
+  const y = ground(x, z);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.32, 12, 64), mats.white); rim.rotation.x = Math.PI / 2; rim.position.set(x, y + 0.35, z); rim.castShadow = true; rim.receiveShadow = true;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 64, 1, true), mats.white); wall.position.set(x, y + 0.15, z);
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(r + 0.33, 0.035, 6, 96), mats.cool); glow.rotation.x = Math.PI / 2; glow.position.set(x, y + 0.08, z);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(r - 0.05, 64), new THREE.MeshPhysicalMaterial({ color: 0x1d5a78, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.42, z); water.receiveShadow = true;
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 0.8, 32), mats.metal); core.position.set(x, y + 0.6, z);
+  g.add(rim, wall, glow, water, core);
+  const jetMat = new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.55, depthWrite: false });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, 1.6 + (i % 2) * 0.8, 8), jetMat);
+    j.position.set(x + Math.cos(a) * r * 0.55, y + 1.2 + (i % 2) * 0.4, z + Math.sin(a) * r * 0.55);
+    j.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+    g.add(j);
+  }
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.6, 8), jetMat); top.position.set(x, y + 2.3, z); g.add(top);
+  return g;
 }
 
 export function addMerged(group: THREE.Group, all: Map<string, THREE.BufferGeometry[]>, mats: Record<Part, THREE.Material>, shadows: boolean) {

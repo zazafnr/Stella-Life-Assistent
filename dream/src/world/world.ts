@@ -13,7 +13,9 @@ import { Director } from '../scenes/director';
 import { PeopleLoader, Person } from '../people/people';
 import { Phone } from '../ui/phone';
 import { installBubbleCss } from '../ui/bubbles';
-import { LAKE, PATHS, PLAZAS } from './layout';
+import { LAKE, PATHS, PLAZAS, SPOTS } from './layout';
+import { STREET_TREES } from './trees';
+import { FOUNTAIN } from './buildings';
 import { Traffic } from './traffic';
 import { Birds } from './birds';
 import { createProps } from './props';
@@ -74,6 +76,7 @@ export class World {
       return along > 0.3 && along < jl - 0.2 && side < 0.95 ? WATER_LEVEL + 0.48 : null;
     };
     o.player.onBlocked = (_w, at) => this.blocked(at);
+    o.player.dynamic.push({ x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 0.3 });
     ov.canvas.addEventListener('click', () => { if (!this.phone.open) { o.player.lock(); void this.audio.resume(); } });
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.onResize);
@@ -121,14 +124,17 @@ export class World {
   /** Statisten: gehen auf Wegen, ein paar mit Hund */
   private async loadExtras(loader: PeopleLoader) {
     const walkers = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener'];
-    const routes = PATHS.filter((p) => p.kind !== 'plaza').map((p) => p.pts);
+    const routes = PATHS.map((p) => p.pts);
     let i = 0;
-    for (const id of walkers) {
+    // belebt wie im Zielbild: jede Figur dreimal auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)
+    for (let copy = 0; copy < 3; copy++) for (const id of walkers) {
+      if (copy > 0 && (id === 'x-girl' || id === 'x-boy')) continue;
       const model = await loader.load(id).catch(() => null);
       if (!model) continue;
       const p = new Person(id, model);
-      const r = routes[i % routes.length]!;
-      const pts = r.map(([x, z]) => new THREE.Vector3(x + (i % 2 ? 1.2 : -1.2), 0, z));
+      const r = routes[(i * 5 + copy) % routes.length]!;
+      const off = (i % 2 ? 1 : -1) * (0.8 + ((i * 7) % 5) * 0.6);
+      const pts = r.map(([x, z]) => new THREE.Vector3(x + off, 0, z + off * 0.5));
       const back = [...pts].reverse();
       p.route = i % 2 ? [...pts, ...back] : [...back, ...pts];
       p.routeI = Math.floor(Math.random() * p.route.length);
@@ -139,6 +145,39 @@ export class World {
       this.o.gfx.scene.add(p.root);
       this.extras.push(p);
       i++;
+    }
+    // Leute, die verweilen (wie im Zielbild): sitzen auf den Pflanzringen der Allee, stehen in Grüppchen auf den Plätzen
+    const ids = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-doctor', 'x-chef', 'x-gardener'];
+    let n = 0;
+    const freeOf = (x: number, z: number) => Object.values(SPOTS).every((s) => Math.hypot(s.x - x, s.z - z) > 6);
+    const add = async (x: number, z: number, face: number, sit: boolean) => {
+      const id = ids[n++ % ids.length]!;
+      const model = await loader.load(id).catch(() => null);
+      if (!model) return;
+      const p = new Person(id, model);
+      p.place(x, z, face);
+      if (sit) { p.pose = 'sit'; p.seatY = -0.36 * p.def.scale; }
+      p.phase = Math.random() * 10;
+      this.o.gfx.scene.add(p.root);
+      this.extras.push(p);
+      this.o.player.dynamic.push({ x, z, r: 0.35 });
+    };
+    let k = 0;
+    for (const t of STREET_TREES) {
+      if (Math.abs(t.z + 40) > 8 || t.x < -80 || t.x > 70 || k++ % 2) continue;
+      const a = (k * 2.3) % (Math.PI * 2);
+      const x = t.x + Math.sin(a) * 2.15, z = t.z + Math.cos(a) * 2.15;
+      if (freeOf(x, z)) await add(x, z, a, true);
+    }
+    for (const pl of PLAZAS) {
+      for (let g = 0; g < 3; g++) {
+        const a = g * 2.1 + pl.x * 0.01, r = 0.45 + (g % 2) * 0.3;
+        const x = pl.x + Math.cos(a) * pl.rx * r, z = pl.z + Math.sin(a) * pl.rz * r;
+        if (!freeOf(x, z)) continue;
+        const f = a * 1.7;
+        await add(x + Math.sin(f) * 0.6, z + Math.cos(f) * 0.6, f + Math.PI, false);
+        await add(x - Math.sin(f) * 0.6, z - Math.cos(f) * 0.6, f, false);
+      }
     }
     // Enten auf dem See, Hunde bei Spaziergängern
     for (const [id, n] of [['x-duck1', 3], ['x-duck2', 3], ['x-goose', 2]] as const) {

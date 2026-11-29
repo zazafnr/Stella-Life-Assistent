@@ -28,6 +28,41 @@ function slimMorphs(m: THREE.Mesh) {
   m.morphTargetInfluences = keep.map(() => 0);
 }
 
+/**
+ * Moderne Kleidung 2126: Hautpixel (Farbton/Sättigung wie in tools/people.py) bleiben, alle anderen Körpertextur-Pixel werden
+ * auf eine ruhige, helle Palette umgefärbt (Oberteil/hell → A, Hose/dunkel → B), Schattierung und Stoffstruktur bleiben.
+ */
+const OUTFITS: [number, number][] = [
+  [0xf2f1ee, 0x8b9097], [0xe9e6df, 0x2e3238], [0xd9dde2, 0x4a4f57], [0xf4f2ee, 0xc9b79c], [0xe6ece6, 0x6f8a78],
+  [0x2b2f35, 0xd8d4cc], [0xefe7dc, 0x9a8a74], [0xdfe6ee, 0x33475f], [0xf6f6f4, 0xb8bcc2], [0xc9c4ba, 0x3a3d42],
+];
+function modernize(mat: THREE.MeshStandardMaterial, file: string) {
+  const h = [...file].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const [a, b] = OUTFITS[h % OUTFITS.length]!;
+  const uA = new THREE.Color(a), uB = new THREE.Color(b);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uOutA = { value: uA }; sh.uniforms.uOutB = { value: uB };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uOutA; uniform vec3 uOutB;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  vec3 c = diffuseColor.rgb;
+  vec3 s = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
+  float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b));
+  float sat = (mx - mn) / max(mx, 1e-4);
+  float hue = mod(degrees(atan(sqrt(3.0) * (s.g - s.b), 2.0 * s.r - s.g - s.b)) + 360.0, 360.0);
+  float hd = abs(mod(hue + 180.0, 360.0) - 180.0 - 18.0);
+  float skin = clamp(1.0 - hd / 24.0, 0.0, 1.0) * clamp((sat - 0.1) / 0.1, 0.0, 1.0) * clamp((0.8 - sat) / 0.12, 0.0, 1.0)
+             * clamp((mx - 0.16) / 0.15, 0.0, 1.0) * step(s.g, s.r) * step(s.b * 0.85, s.g);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 outfit = mix(uOutB, uOutA, smoothstep(0.035, 0.11, l));
+  float shade = clamp(0.62 + 0.38 * (l / (l + 0.05)) * 1.5, 0.55, 1.15);
+  diffuseColor.rgb = mix(outfit * shade, c, smoothstep(0.35, 0.75, skin));
+}`);
+  };
+  mat.customProgramCacheKey = () => 'outfit-' + (h % OUTFITS.length);
+}
+
 export class PeopleLoader {
   private gltf = new GLTFLoader();
   private cache = new Map<string, Promise<THREE.Group>>();
@@ -47,6 +82,7 @@ export class PeopleLoader {
               mat.envMapIntensity = 0.7;
               if (mat.name.includes('opacity')) { mat.alphaTest = 0.45; mat.transparent = false; mat.side = THREE.DoubleSide; mat.alphaToCoverage = false; }
               if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.55);
+              if (/body/i.test(mat.name) && !/opacity/i.test(mat.name) && mat.map) modernize(mat, file);
             }
           }
         });
@@ -60,8 +96,9 @@ export class PeopleLoader {
 
 export function makePhone(): { mesh: THREE.Group; screen: THREE.Mesh } {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.152, 0.009), new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.3, metalness: 0.7 }));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.145), new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false }));
+  // etwas größer als echt (Traum), damit man den Bildschirm sieht; Rahmen in Titan
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.18, 0.009), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.172), new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false }));
   screen.position.z = 0.0052;
   g.add(body, screen);
   return { mesh: g, screen };
