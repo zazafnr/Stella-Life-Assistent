@@ -81,7 +81,7 @@ export class Traffic {
       const list: THREE.InstancedMesh[] = [];
       for (const [mat, geo] of mergeByMaterial(tpl)) {
         const im = new THREE.InstancedMesh(geo, mat, Math.max(1, counts[mi]!));
-        im.count = counts[mi]!; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+        im.count = counts[mi]!; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.layers.set(2);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.scene.add(im); list.push(im);
       }

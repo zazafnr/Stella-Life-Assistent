@@ -46,7 +46,7 @@ export function flattenStatic(group: THREE.Group, shadows = true) {
   for (const c of [...group.children]) group.remove(c);
   for (const [mat, g] of merged) {
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = shadows; m.receiveShadow = true;
+    m.castShadow = shadows; m.receiveShadow = true; m.layers.set(2);
     group.add(m);
   }
 }

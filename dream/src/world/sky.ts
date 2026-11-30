@@ -48,6 +48,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
 
   const sun = new THREE.DirectionalLight(0xffdca8, 5.6);
   sun.castShadow = true;
+  sun.shadow.camera.layers.enable(2);
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
   sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 1; sc.far = 700;

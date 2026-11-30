@@ -79,6 +79,7 @@ export class PeopleLoader {
           if (m.isMesh) {
             slimMorphs(m);
             m.castShadow = true; m.receiveShadow = true;
+            m.layers.set(2); // nicht in der Seespiegelung (spart einen ganzen Durchgang)
             // kleine Gesichtsteile: nie Schatten, aus der Ferne ausgeblendet (world.ts)
             const mn = (Array.isArray(m.material) ? m.material[0]! : m.material).name.toLowerCase();
             if (/eyebrow|eyelash|low-poly|high-poly/.test(mn)) { m.userData.face = true; m.castShadow = false; }

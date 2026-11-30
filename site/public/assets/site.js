@@ -312,7 +312,7 @@
 (function () {
   var sec = document.getElementById('dream');
   if (!sec) return;
-  var src = '/assets/dream/dream-36e70d5246.js';
+  var src = '/assets/dream/dream-7bfa92756d.js';
   // nur Desktop mit WebGL2 und feinem Zeiger (Maus)
   var ok = false;
   try { ok = !!document.createElement('canvas').getContext('webgl2') && matchMedia('(pointer: fine)').matches && Math.min(screen.width, screen.height) >= 600; } catch (e) { ok = false; }

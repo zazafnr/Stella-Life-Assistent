@@ -36,6 +36,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   const size = () => ({ w: canvas.clientWidth || innerWidth, h: canvas.clientHeight || innerHeight });
   const camera = new THREE.PerspectiveCamera(60, size().w / size().h, 0.06, 4200);
   camera.layers.enable(1); // Gras liegt auf Ebene 1 (nicht gespiegelt)
+  camera.layers.enable(2); // Menschen, Autos, Kleinkram: Ebene 2 (Schatten ja, Seespiegelung nein)
 
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   composer.addPass(new RenderPass(scene, camera));

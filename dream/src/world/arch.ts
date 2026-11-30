@@ -315,7 +315,7 @@ export function holoTexture(lines: [string, string], hue: number): THREE.CanvasT
 }
 
 /** Geometrien eines Gebäudes in die Welt setzen und nach Material + Kachel sammeln (für Frustum-Culling und Schatten) */
-export function place(all: Map<string, THREE.BufferGeometry[]>, parts: Parts, m: THREE.Matrix4, baseY: number, fh: number, cell = 120) {
+export function place(all: Map<string, THREE.BufferGeometry[]>, parts: Parts, m: THREE.Matrix4, baseY: number, fh: number, cell = 200) {
   const pos = new THREE.Vector3().setFromMatrixPosition(m);
   const key = `${Math.floor(pos.x / cell)},${Math.floor(pos.z / cell)}`;
   for (const k of PARTS) for (const g of parts[k]) {
