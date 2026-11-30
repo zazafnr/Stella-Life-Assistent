@@ -42,6 +42,8 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   ao.configuration.color = new THREE.Color(0x1a1420);
   ao.configuration.halfRes = true;
   ao.configuration.gammaCorrection = false;
+  // durchsichtige Teile (Glasgeländer) nicht extra zeichnen: kostete ~40 % der Bildzeit, sichtbar kein Unterschied
+  (ao.configuration as unknown as { transparencyAware: boolean }).transparencyAware = false;
   ao.setQualityMode('Medium');
   composer.addPass(ao);
 

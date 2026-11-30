@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { SPOTS, PATHS, surfaceAt } from './layout';
 import { SCENARIOS } from '../../scenarios/scenarios';
 import { ground } from './terrain';
+import { flattenStatic } from './merge';
 
 export function createProps(base: string): THREE.Group {
   const group = new THREE.Group();
@@ -54,6 +55,8 @@ export function createProps(base: string): THREE.Group {
     }
     // Pflanzkübel auf der Market Street
     for (let x = -70; x <= 60; x += 22) put('planter', x, -40 + ((x / 22) % 2 ? 2.6 : -2.6), 0);
+    // alles steht still: je Material ein Mesh (vorher ~430 Einzelteile = ~430 Zeichenbefehle, dazu Schatten)
+    flattenStatic(group);
   }).catch((e) => console.warn('props', e));
   return group;
 }
