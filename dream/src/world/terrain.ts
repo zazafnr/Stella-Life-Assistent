@@ -84,7 +84,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
     dD: T('dirt_diff', true),
   };
 
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.45 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uMask: { value: mTex }, uExt: { value: ext },
@@ -130,7 +130,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           if (kind < 3.5) {
             // Straßen gibt es 2126 nur für Fußgänger (Autos fliegen): große dunklere Platten; Plätze hell; Wege kleinteiliger
             float j; float sm = kind < 1.5 ? 1.5 : kind < 2.5 ? 1.0 : 0.6;
-            vec3 base = kind < 1.5 ? vec3(0.4,0.37,0.33) : kind < 2.5 ? vec3(0.56,0.51,0.45) : vec3(0.52,0.47,0.41);
+            vec3 base = kind < 1.5 ? vec3(0.42,0.38,0.33) : kind < 2.5 ? vec3(0.6,0.54,0.46) : vec3(0.55,0.49,0.42);
             pcol = slabs(vW.xz, 1.6*sm, 0.8*sm, base, j);
             float grain = dot(texture2D(pD, vW.xz/1.4).rgb, vec3(0.333));
             pcol *= 0.86 + 0.3*grain;

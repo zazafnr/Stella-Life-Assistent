@@ -65,7 +65,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   flareHolder.add(lf);
   scene.add(flareHolder);
 
-  const hemi = new THREE.HemisphereLight(0xd6dfec, 0x8a7656, 0.75);
+  const hemi = new THREE.HemisphereLight(0xe4e3de, 0x9a8466, 0.8); // neutral-warme Schatten wie im Zielbild
   scene.add(hemi);
 
   const texel = 220 / 4096;

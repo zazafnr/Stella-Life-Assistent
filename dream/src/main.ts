@@ -65,9 +65,15 @@ export async function enter(opts: EnterOptions) {
   await wait(30);
   const fields = await bakeFields((p) => ov.setProgress(p * 0.4));
   const sky = createSky(gfx.scene, gfx.renderer);
-  gfx.scene.add(await createTerrain(fields, tex));
+  const terrain = await createTerrain(fields, tex);
+  // Boden nur schwach vom (blauen) Himmel beleuchten: eigene Umgebungstextur, sonst gilt die volle Szenen-Stärke
+  (terrain.material as THREE.MeshStandardMaterial).envMap = gfx.scene.environment;
+  (terrain.material as THREE.MeshStandardMaterial).envMapIntensity = 0.38;
+  gfx.scene.add(terrain);
   ov.setProgress(0.5);
   const grass = createGrass(fields, 360_000, 40);
+  (grass.mesh.material as THREE.MeshStandardMaterial).envMap = gfx.scene.environment;
+  (grass.mesh.material as THREE.MeshStandardMaterial).envMapIntensity = 0.45;
   gfx.scene.add(grass.mesh);
   gfx.scene.add(createWater(sky.sunDir, true));
   const trees = createTrees();

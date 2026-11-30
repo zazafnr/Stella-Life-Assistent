@@ -62,7 +62,7 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
         float rot = aOff.w * 6.2831;
         // gepflegter Rasen 2126: kurz und gleichmäßig dicht
         float tall = mix(0.075, 0.14, gh(floor(base*0.7))) * mix(0.8, 1.15, fract(aOff.w*7.31)) * keep;
-        vec3 transformed = vec3(position.x, position.y * tall, 0.0);
+        vec3 transformed = vec3(position.x * keep, position.y * tall, 0.0); // ausgeblendete Halme ganz verschwinden lassen (sonst grüne Striche auf dem Pflaster)
         float c = cos(rot), s = sin(rot);
         transformed.xz = mat2(c, -s, s, c) * transformed.xz;
         // Wind: Böen über das Feld

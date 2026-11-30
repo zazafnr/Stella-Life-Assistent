@@ -9,7 +9,8 @@ Die Knochen werden auf die Rocketbox-Namen (Bip01_…) umbenannt, damit dream/sr
 import bpy, sys, os, math, json
 
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.join(os.environ.get('TEMP', '/tmp'), 'mpfb-out')
-ONLY = [a for a in sys.argv[sys.argv.index('--') + 2:] if not a.startswith('--')] if '--' in sys.argv else []
+_ARGS = sys.argv[sys.argv.index('--') + 2:] if '--' in sys.argv else []
+ONLY = [a for i, a in enumerate(_ARGS) if not a.startswith('--') and (i == 0 or _ARGS[i - 1] != '--cast')]
 
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.assetservice import AssetService
@@ -44,6 +45,59 @@ PEOPLE = {
     'h-sofia': dict(gender=0.0, age=0.7, muscle=0.45, weight=0.5, height=0.5, race=(0.2, 0, 0.8), skin='middleage_caucasian_female', hair='bob02', hc='auburn', brows='eyebrow002', clothes=[('female_elegantsuit01', 'sand', 'white'), ('shoes04', None, None)]),
     'h-hiro': dict(gender=1.0, age=0.9, muscle=0.4, weight=0.45, height=0.4, race=(0, 1, 0), skin='old_asian_male', hair='short03', hc='grey', brows='eyebrow008', clothes=[('male_casualsuit03', 'white', 'grey'), ('shoes03', None, None)]),
 }
+
+
+# Rocketbox bleibt für: Kinder, Berufskleidung, Helm, Kopftuch (dafür gibt es im CC0-Paket keine Teile)
+KEEP_BASE = ('gardener-', 'construction-', 'delivery-', 'medical-', 'male-child', 'female-child', 'chef-')
+EAST_ASIAN = ('korean', 'japanese', 'chinese', 'vietnamese', 'thai', 'filipin', 'taiwan')
+SOUTH_ASIAN = ('indian', 'pakistan', 'bangladesh', 'sri lank', 'nepal')
+AGE_WORDS = [('twenties', 0.52), ('mid thirties', 0.58), ('thirty', 0.56), ('thirties', 0.57), ('forty', 0.65), ('forties', 0.66), ('fifty', 0.75), ('fifties', 0.76),
+             ('sixty', 0.84), ('sixties', 0.85), ('seventy', 0.92), ('seventies', 0.93), ('eighty', 0.97)]
+
+
+def cast_people(cast_path, people_path):
+    cast = json.load(open(cast_path, encoding='utf-8'))
+    peo = json.load(open(people_path, encoding='utf-8'))
+    out = {}
+    for c in cast:
+        pid, look, style = c['id'], c['look'], c['style'].lower()
+        base = peo.get(pid, {}).get('base', '')
+        if not base or base.startswith(KEEP_BASE) or base.startswith('h-'): continue
+        if look['age'] == 'child' or look['hair'] == 'hijab' or 'helmet' in (look.get('props') or []) or 'hijab' in look['outfit'] or 'headscarf' in look['outfit']: continue
+        male = 'female' not in base
+        # Alter
+        age = {'teen': 0.4, 'senior': 0.9}.get(look['age'], 0.55)
+        if look['age'] == 'adult':
+            for w, a in AGE_WORDS:
+                if w in style: age = a
+        # Herkunft aus Beschreibung und Hautton
+        t = look['skin']
+        if any(w in style for w in EAST_ASIAN): race = (0.0, 1.0, 0.0); kind = 'asian'
+        elif any(w in style for w in SOUTH_ASIAN): race = (0.25, 0.45, 0.3); kind = 'asian' if t < 0.6 else 'african'
+        elif t >= 0.75: race = (1.0, 0.0, 0.0); kind = 'african'
+        elif t >= 0.5: race = (0.45, 0.1, 0.45); kind = 'african' if t > 0.6 else 'caucasian'
+        else: race = (min(0.3, t * 0.4), 0.0, 1 - min(0.3, t * 0.4)); kind = 'caucasian'
+        agek = 'old' if age >= 0.85 else 'middleage' if age >= 0.64 else 'young'
+        skin = f'{agek}_{kind}_{"male" if male else "female"}'
+        build = look['build']
+        weight, muscle = {'slim': (0.35, 0.45), 'average': (0.5, 0.5), 'curvy': (0.62, 0.45), 'heavy': (0.8, 0.5), 'athletic': (0.45, 0.78)}[build]
+        height = max(0.05, min(0.95, (look['height'] - (1.76 if male else 1.64)) / 0.45 + 0.5))
+        hair = {'short': 'short02' if male else 'bob01', 'buzz': 'short01', 'long': 'long01', 'bun': 'ponytail01', 'curly': 'short04' if male else 'bob02',
+                'afro': 'afro01', 'braids': 'braid01', 'bald': None, 'ponytail': 'ponytail01'}[look['hair']]
+        o = look['outfit'].lower()
+        c0, c1 = look['colors'][0], look['colors'][1]
+        if not male and ('dress' in o or 'skirt' in o): cloth = ('female_elegantsuit01', c0, c1)
+        elif 'suit' in o or 'blazer' in o or 'coat' in o or 'turtleneck' in o: cloth = ('male_elegantsuit01' if male else 'female_elegantsuit01', c0, c1)
+        elif not male and ('legging' in o or 'track' in o or 'running' in o or 'sport' in o): cloth = ('female_sportsuit01', c0, c1)
+        elif 'jacket' in o or 'vest' in o or 'windbreaker' in o: cloth = ('male_casualsuit05', c0, c1, 'denim')
+        elif 'shirt' in o and 't-shirt' not in o and 'tee' not in o: cloth = ('male_casualsuit03', c0, c1, 'denim')
+        elif 'blue jeans' in o or o.endswith(' jeans') and 'black' not in o and 'baggy' not in o: cloth = ('male_casualsuit06', c0, c1, 'jeans')
+        else: cloth = ('male_casualsuit06', c0, c1, 'denim')
+        shoes = 'shoes04' if 'boots' in o else 'shoes03' if cloth[0].endswith('elegantsuit01') and 'sneaker' not in o else 'shoes06' if 'light' in o else 'shoes05'
+        brows = f'eyebrow{(sum(map(ord, pid)) % 12) + 1:03d}'
+        out['m-' + pid] = dict(gender=1.0 if male else 0.0, age=age, muscle=muscle, weight=weight, height=height, race=race, skin=skin,
+                               hair=hair, hc=look['hairColor'], brows=brows, clothes=[cloth, (shoes, None, None)])
+    return out
 
 
 def hex_lin(h):
@@ -118,9 +172,9 @@ def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
     if mode == 'mono':
         lab[:] = True; light = dark
         shade = np.clip((lum / max(lum[valid].mean(), 1e-3)) ** 0.35, 0.78, 1.1)
-    col = np.where(lab[..., None], np.array(hex_lin(C[light]), dtype=np.float32), np.array(hex_lin(C[dark]), dtype=np.float32))
+    col = np.where(lab[..., None], np.array(hex_lin(C.get(light, light)), dtype=np.float32), np.array(hex_lin(C.get(dark, dark)), dtype=np.float32))
     new = np.clip(col * shade[..., None], 0, 1)
-    if mode == 'jeans':
+    if mode in ('jeans', 'denim'):
         # Denim bleibt Denim (leicht entsättigt), nur das Oberteil wird umgefärbt
         smallsat = (blur.max(-1) - blur.min(-1)) / np.maximum(blur.max(-1), 1e-4)
         bluish = ((blur[..., 2] > blur[..., 0] * 1.25) & (smallsat > 0.2))
@@ -137,7 +191,11 @@ def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
         denim[:hs * f, :ws * f] = np.repeat(np.repeat(bluish, f, 0), f, 1)
         grey = lum[..., None]
         keep = np.clip(rgb * 0.8 + grey * 0.2, 0, 1)
-        new = np.where(denim[..., None], keep, np.clip(np.array(hex_lin(C[light]), dtype=np.float32) * np.clip((lum / max(lum[valid & ~denim].mean() if (valid & ~denim).any() else 0.5, 1e-3)) ** 0.35, 0.8, 1.1)[..., None], 0, 1))
+        if mode == 'denim':
+            # Denim in der Unterteil-Farbe färben (Stoffstruktur bleibt), Rest in der Oberteil-Farbe
+            dl = lum[valid & denim].mean() if (valid & denim).any() else 0.2
+            keep = np.clip(np.array(hex_lin(C.get(dark, dark)), dtype=np.float32) * np.clip((lum / max(dl, 1e-3)) ** 0.45, 0.75, 1.2)[..., None], 0, 1)
+        new = np.where(denim[..., None], keep, np.clip(np.array(hex_lin(C.get(light, light)), dtype=np.float32) * np.clip((lum / max(lum[valid & ~denim].mean() if (valid & ~denim).any() else 0.5, 1e-3)) ** 0.35, 0.8, 1.1)[..., None], 0, 1))
     px[..., :3] = new
     img.pixels[:] = px.ravel()
     img.pack()
@@ -195,7 +253,7 @@ def restyle_hair(obj, color):
     m = px[..., 3] > 0.3
     ref = lum[m].mean() if m.any() else 0.3
     shade = np.clip((lum / max(ref, 1e-3)) ** 0.8, 0.35, 1.6)
-    px[..., :3] = np.clip(np.array(hex_lin(H[color]), dtype=np.float32) * shade[..., None], 0, 1)
+    px[..., :3] = np.clip(np.array(hex_lin(H.get(color, color)), dtype=np.float32) * shade[..., None], 0, 1)
     img.pixels[:] = px.ravel()
     img.pack()
 
@@ -230,19 +288,21 @@ def build(pid, d):
     HumanService.add_mhclo_asset(eyes, body, asset_type='Eyes', subdiv_levels=0, material_type='GAMEENGINE')
     HumanService.add_mhclo_asset(asset('eyebrows', d['brows'], 'mhclo'), body, asset_type='Eyebrows', subdiv_levels=0, material_type='GAMEENGINE')
     HumanService.add_mhclo_asset(asset('eyelashes', 'eyelashes01', 'mhclo'), body, asset_type='Eyelashes', subdiv_levels=0, material_type='GAMEENGINE')
-    HumanService.add_mhclo_asset(asset('hair', d['hair'], 'mhclo'), body, asset_type='Hair', subdiv_levels=0, material_type='GAMEENGINE')
+    if d['hair']:
+        HumanService.add_mhclo_asset(asset('hair', d['hair'], 'mhclo'), body, asset_type='Hair', subdiv_levels=0, material_type='GAMEENGINE')
     for c, light, dark, *m in d['clothes']:
         HumanService.add_mhclo_asset(asset('clothes', c, 'mhclo'), body, asset_type='Clothes', subdiv_levels=0, material_type='GAMEENGINE')
         if light:
             obj = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(c))
             restyle_clothes(obj, light, dark, asset('clothes', c, 'mhclo').replace('.mhclo', '_ao.png'), m[0] if m else 'two')
-    restyle_hair(next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(d['hair'])), d['hc'])
+    if d['hair']:
+        restyle_hair(next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(d['hair'])), d['hc'])
     # Formen (Makro-Ziele) einbacken, verdeckte Körperteile und Hilfsgeometrie entfernen
     ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, bake_subdiv=False, remove_helpers=True)
     # Transparenz: nur Haare, Brauen, Wimpern ausgeschnitten (alphaTest), alles andere deckend
     for o in bpy.data.objects:
         if o.type != 'MESH': continue
-        cut = any(k in o.name.lower() for k in ('eyebrow', 'eyelash', d['hair']))
+        cut = any(k in o.name.lower() for k in ('eyebrow', 'eyelash', d['hair'] or 'eyelash'))
         for m in o.data.materials:
             if not m or not m.use_nodes: continue
             bsdf = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
@@ -266,6 +326,17 @@ def build(pid, d):
     return body, rig
 
 
+def shrink_textures():
+    for img in bpy.data.images:
+        if img.size[0] == 0: continue
+        lim = 512 if any(k in img.name.lower() for k in ('eyebrow', 'eyelash', 'eye', 'hair', 'bob', 'short', 'long', 'braid', 'ponytail', 'afro')) else 1024
+        w, h = img.size
+        if max(w, h) > lim:
+            k = lim / max(w, h)
+            img.scale(max(1, int(w * k)), max(1, int(h * k)))
+            img.pack()
+
+
 def export(pid, rig, path):
     bpy.ops.object.select_all(action='DESELECT')
     rig.select_set(True)
@@ -276,12 +347,18 @@ def export(pid, rig, path):
 
 
 def main():
+    global PEOPLE
     os.makedirs(OUT, exist_ok=True)
+    if '--cast' in sys.argv:
+        here = os.path.dirname(os.path.abspath(__file__))
+        PEOPLE = cast_people(sys.argv[sys.argv.index('--cast') + 1], os.path.join(here, '..', 'scenarios', 'people.json'))
+        print('BESETZUNG', len(PEOPLE), sorted(PEOPLE))
     for pid, d in PEOPLE.items():
         if ONLY and pid not in ONLY: continue
         body, rig = build(pid, d)
         if '--blend' in sys.argv:
             bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, pid + '.blend'))
+        shrink_textures()
         export(pid, rig, os.path.join(OUT, pid + '.glb'))
         print('fertig', pid)
 
