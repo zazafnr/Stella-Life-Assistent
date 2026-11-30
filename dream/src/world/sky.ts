@@ -38,7 +38,9 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Sk
   // Boden im Env, damit Reflexionen nach unten grünlich-warm statt schwarz sind
   const ground = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4f5a3a, side: THREE.BackSide }));
   envScene.add(ground);
-  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+  // Wolken auch in den Spiegelungen (Glastürme spiegeln dann Wolken wie im Zielbild); far groß genug für Himmel, Boden und Wolken
+  envScene.add(cloudLayer());
+  scene.environment = pmrem.fromScene(envScene, 0.02, 0.1, 5000).texture;
   scene.environmentIntensity = 0.95;
   pmrem.dispose();
 
