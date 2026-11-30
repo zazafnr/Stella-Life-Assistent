@@ -79,15 +79,16 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
       .replace('#include <common>', `#include <common>
         varying float vT; varying float vVar; varying float vShade;`)
       .replace('#include <color_fragment>', `
-        vec3 root = vec3(0.03, 0.10, 0.025);
-        vec3 tip = mix(vec3(0.16, 0.46, 0.08), vec3(0.26, 0.56, 0.11), vVar);
-        tip = mix(tip, vec3(0.12, 0.38, 0.08), vShade*0.7);
-        diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 1.0, vT));
+        // gepflegter, sattgrüner Rasen: helle Wurzeln (kein dunkles Flimmern), wenig Farbstreuung
+        vec3 root = vec3(0.09, 0.22, 0.05);
+        vec3 tip = mix(vec3(0.2, 0.5, 0.1), vec3(0.27, 0.58, 0.12), vVar);
+        tip = mix(tip, vec3(0.17, 0.44, 0.09), vShade*0.4);
+        diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 0.7, vT));
       `)
       // Halme leicht durchscheinend: Licht von hinten aufhellen
       .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * 0.12 * vT;\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grass-v1';
+  mat.customProgramCacheKey = () => 'grass-v2';
   const mesh = new THREE.Mesh(blade, mat);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
