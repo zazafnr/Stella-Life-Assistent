@@ -102,8 +102,8 @@ def cast_people(cast_path, people_path):
 
 
 def hex_lin(h):
-    h = h.lstrip('#'); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    return [((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c]
+    # Texturpixel liegen in Blender als sRGB vor (nicht linear): Farbe daher direkt als sRGB-Wert schreiben
+    h = h.lstrip('#'); return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
 
 
 def base_image(obj):

@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type Part = 'glass' | 'shop' | 'white' | 'metal' | 'wood' | 'leaf' | 'warm' | 'cool' | 'rail' | 'dark' | 'solar';
+export type Part = 'glass' | 'glass2' | 'shop' | 'white' | 'metal' | 'wood' | 'leaf' | 'warm' | 'cool' | 'rail' | 'dark' | 'solar';
 export type Parts = Record<Part, THREE.BufferGeometry[]>;
-export const PARTS: Part[] = ['glass', 'shop', 'white', 'metal', 'wood', 'leaf', 'warm', 'cool', 'rail', 'dark', 'solar'];
+export const PARTS: Part[] = ['glass', 'glass2', 'shop', 'white', 'metal', 'wood', 'leaf', 'warm', 'cool', 'rail', 'dark', 'solar'];
 export const emptyParts = (): Parts => Object.fromEntries(PARTS.map((k) => [k, []])) as unknown as Parts;
 
 export function rng(seed: number) { seed = Math.abs(Math.floor(seed)) % 2147483647 || 1; return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
@@ -15,10 +15,12 @@ export const seedOf = (s: string) => s.split('').reduce((a, c) => (a * 31 + c.ch
  * Glas mit Fensterraster: Pfosten, Brüstungsbänder je Geschoss, leicht unterschiedlich spiegelnde Scheiben, vereinzelt warm
  * beleuchtete Räume. Geschosshöhe und Sockelhöhe kommen je Gebäude über das Attribut aArch (Sockel-y, Geschosshöhe).
  */
-function glassMaterial(shop = false): THREE.MeshPhysicalMaterial {
+function glassMaterial(shop = false, silver = false): THREE.MeshPhysicalMaterial {
   const m = shop
     ? new THREE.MeshPhysicalMaterial({ color: 0x2a2620, metalness: 0.4, roughness: 0.05, envMapIntensity: 1.0, clearcoat: 0.8, clearcoatRoughness: 0.03 })
-    : new THREE.MeshPhysicalMaterial({ color: 0x1b4a72, metalness: 0.72, roughness: 0.05, envMapIntensity: 2.1, clearcoat: 0.8, clearcoatRoughness: 0.04 });
+    : silver
+      ? new THREE.MeshPhysicalMaterial({ color: 0x8aa2b4, metalness: 0.85, roughness: 0.04, envMapIntensity: 1.9, clearcoat: 0.8, clearcoatRoughness: 0.04 })
+      : new THREE.MeshPhysicalMaterial({ color: 0x1b4a72, metalness: 0.72, roughness: 0.05, envMapIntensity: 2.1, clearcoat: 0.8, clearcoatRoughness: 0.04 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aArch;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec2 vArch;')
@@ -50,13 +52,15 @@ totalEmissiveRadiance += ${shop
   ? 'vec3(1.0, 0.72, 0.42) * (0.015 + 0.07 * gRnd * gRnd + 0.9 * smoothstep(0.8, 0.9, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))) * (1.0 - smoothstep(0.9, 0.96, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))))) * (1.0 - gFrame) * gSide'
   : 'vec3(1.0, 0.82, 0.58) * smoothstep(0.9, 1.0, gRnd) * (1.0 - gFrame) * gSide * 0.25'};`);
   };
-  m.customProgramCacheKey = () => (shop ? 'haven-shop' : 'haven-glass');
+  m.customProgramCacheKey = () => (shop ? 'haven-shop' : 'haven-glass');  // Silber teilt das Programm (nur andere Werte)
   return m;
 }
 
 export function makeMaterials(): Record<Part, THREE.Material> {
   return {
     glass: glassMaterial(),
+    // silbrig-helles Glas für Abwechslung in der Skyline
+    glass2: glassMaterial(false, true),
     // Schaufenster im Erdgeschoss: warm beleuchtete Innenräume hinter spiegelndem Glas (wie im Zielbild)
     shop: glassMaterial(true),
     white: new THREE.MeshPhysicalMaterial({ color: 0xf2f1ee, roughness: 0.32, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
@@ -240,7 +244,7 @@ export function terrace(parts: Parts, o: TerraceOpts, rnd: () => number): { top:
   return { top, front: o.d / 2 };
 }
 
-export interface TowerOpts { w: number; d: number; h: number; style: 0 | 1 | 2 | 3; detail: 0 | 1; light?: 'warm' | 'cool'; }
+export interface TowerOpts { w: number; d: number; h: number; style: 0 | 1 | 2 | 3; detail: 0 | 1; light?: 'warm' | 'cool'; glass?: 'glass' | 'glass2'; }
 
 /**
  * Glasturm. Stile: 0 = gedreht und verjüngt, 1 = gestuft mit Metall-Lamellen, 2 = gerundet mit Himmelsgärten, 3 = Nadel mit Spitze.
@@ -264,7 +268,7 @@ export function tower(parts: Parts, o: TowerOpts, rnd: () => number): number {
     const garden = o.detail === 1 && gardenEvery > 0 && f > 2 && f % gardenEvery === 0;
     const gi = garden ? 2.2 : 0;
     const g = slab(w - gi * 2, d - gi * 2, fh, Math.max(0.3, R - gi), y, 0.02, o.detail ? 10 : 6);
-    g.rotateY(rot); parts.glass.push(g);
+    g.rotateY(rot); parts[o.glass ?? 'glass'].push(g);
     if (o.detail === 1 || f % 2 === 0) {
       const p = slab(w + 0.25, d + 0.25, o.detail ? 0.22 : 0.5, R + 0.12, y + fh - (o.detail ? 0.22 : 0.5), 0.05, o.detail ? 10 : 6);
       p.rotateY(rot); parts[o.style === 1 ? 'metal' : 'white'].push(p);
@@ -324,7 +328,7 @@ export function place(all: Map<string, THREE.BufferGeometry[]>, parts: Parts, m:
     const n = (gg.attributes.position as THREE.BufferAttribute).count;
     if (!gg.attributes.uv) gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     if (k === 'leaf') { if (!gg.attributes.color) tint(gg, 0x4f8f3a, 0); } else if (gg.attributes.color) gg.deleteAttribute('color');
-    if (k === 'glass' || k === 'shop') { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = baseY; a[i * 2 + 1] = fh; } gg.setAttribute('aArch', new THREE.BufferAttribute(a, 2)); }
+    if (k === 'glass' || k === 'glass2' || k === 'shop') { const a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = baseY; a[i * 2 + 1] = fh; } gg.setAttribute('aArch', new THREE.BufferAttribute(a, 2)); }
     gg.applyMatrix4(m);
     const id = `${k}|${key}`;
     let list = all.get(id); if (!list) all.set(id, (list = []));

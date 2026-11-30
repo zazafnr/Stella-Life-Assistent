@@ -18,7 +18,7 @@ export function createSkyline(): THREE.Group {
   for (const b of OUTER) {
     const parts = emptyParts();
     const rb = rng(b.id.length * 977 + Math.round(b.x * 13 + b.z));
-    if (b.kind === 'tower') tower(parts, { w: b.w, d: b.d, h: b.h, style: b.style ?? 0, detail: 0, light: rb() < 0.5 ? 'cool' : 'warm' }, rb);
+    if (b.kind === 'tower') tower(parts, { w: b.w, d: b.d, h: b.h, style: b.style ?? 0, detail: 0, light: rb() < 0.5 ? 'cool' : 'warm', glass: Math.round(b.x * 7 + b.z) % 3 === 0 ? 'glass2' : 'glass' }, rb);
     else terrace(parts, { w: b.w, d: b.d, h: b.h, fh: 3.8, greenery: 0.6, detail: 0 }, rb);
     const y = heightAt(b.x, b.z) - 0.3;
     place(all, parts, new THREE.Matrix4().compose(new THREE.Vector3(b.x, y, b.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rot), new THREE.Vector3(1, 1, 1)), y, b.kind === 'tower' ? 3.6 : 3.8, 300);
@@ -36,7 +36,7 @@ export function createSkyline(): THREE.Group {
     const h = 90 + r() * 140 + far * 220 + (r() < 0.12 ? 180 : 0);
     const style = Math.floor(r() * 4) as 0 | 1 | 2 | 3;
     const parts = emptyParts();
-    const top = tower(parts, { w, d, h, style, detail: 0, light: r() < 0.6 ? 'cool' : 'warm' }, r);
+    const top = tower(parts, { w, d, h, style, detail: 0, light: r() < 0.6 ? 'cool' : 'warm', glass: placed.length % 3 === 1 ? 'glass2' : 'glass' }, r);
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, -12, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * Math.PI), new THREE.Vector3(1, 1, 1));
     place(all, parts, m, -12, 3.6, 500);
     // Leuchttafeln an einigen Türmen (zur Stadt hin)

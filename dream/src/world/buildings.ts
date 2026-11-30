@@ -83,7 +83,7 @@ export function createBuildings(): THREE.Group {
     switch (b.kind) {
       case 'tower': {
         const style = (b.style ?? Math.floor(rnd() * 4)) as 0 | 1 | 2 | 3;
-        const top = tower(parts, { w: b.w, d: b.d, h: b.h, style, detail: 1, light: rnd() < 0.5 ? 'cool' : 'warm' }, rnd);
+        const top = tower(parts, { w: b.w, d: b.d, h: b.h, style, detail: 1, light: rnd() < 0.5 ? 'cool' : 'warm', glass: seedOf(b.id) % 3 === 0 ? 'glass2' : 'glass' }, rnd);
         fh = 3.6;
         // Podium mit Terrasse, damit der Turm unten belebt wirkt
         if (b.w >= 16) terrace(parts, { w: b.w + 8, d: b.d + 8, h: 4, fh: 4, round: 4, greenery: 0.6, shopFront: true, roofTrees: false }, rnd);
