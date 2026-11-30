@@ -4,6 +4,15 @@ Du arbeitest lokal auf dem PC des Nutzers (Windows, NVIDIA RTX 5070) im Repo `Do
 Bisher lief die Arbeit in einer Cloud-Sitzung ohne Grafikkarte, dort war jedes Testbild extrem langsam. Hier kannst du die Welt in Echtzeit im echten Browser testen.
 **Antworte und dokumentiere auf Deutsch.** Alles, was in der Welt zu sehen oder zu hören ist, bleibt **Englisch**.
 
+## 0. Stand 30.11.2026 (lokale Sitzung mit RTX 5070)
+
+- **Stadt neu nach Zielbild:** Architektur-Baukasten `src/world/arch.ts` (Glas-Shader, Terrassen mit Lichtbändern und Ranken, Türme in 4 Stilen, Silberglas), dichte Stadt + äußerer Ring + Skyline, Allee mit Pflanzringen und Wasserbecken, Brunnen, Flugautos aus Blender (`vehicles-v3.glb`), warmes Licht, Wolken.
+- **Rahmen:** Welt ~80 % hoch, EVOLSIOR-Leisten oben/unten (`ui/overlay.ts`). Einschlafen mit Nachthimmel-Ladebildschirm (`ui/sleep.ts`).
+- **Menschen:** moderne MPFB-Figuren (CC0) über `blender/people_mpfb.py` – Statisten `h-…`, Hauptfiguren `m-…` aus `cast.ts`; Gesichtsformen; Rocketbox nur noch für Kinder/Berufskleidung/Helm/Kopftuch.
+- **Ansprechbare Figuren** tragen ein weißes Dreieck über dem Kopf (`director.ts` `updateMarks`).
+- **Leistung:** CPU-/Draw-Call-begrenzt; Details und Messwerte im Vault `Abläufe/Traumwelt.md`.
+- Testen ohne Ton: `?mute`. Schnellstart: `(await import((await (await fetch('/assets/dream/manifest.json')).json()).js)).enter({district:'park', fast:true})`.
+
 ## 1. Worum es geht
 
 Auf `evolsior.com/stella` und `/stella-students` gibt es die Sektion **Dream** (`#dream`) mit einem Portal (Ring mit Sandmann-Schlafmütze, Knopf „Start dreaming“). Ein Klick:

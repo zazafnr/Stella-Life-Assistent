@@ -259,7 +259,9 @@ export class World {
   prof: Record<string, number> = {};
   private mark(k: string, t0: number) { const v = performance.now() - t0; this.prof[k] = (this.prof[k] ?? v) * 0.9 + v * 0.1; return performance.now(); }
 
+  private frameNo = 0;
   private frame(dt: number) {
+    this.frameNo++;
     const { gfx, player, sky, grass, trees } = this.o;
     let t0 = performance.now();
     this.t += dt;
@@ -275,8 +277,10 @@ export class World {
     let k = 0;
     for (const p of [...this.director.persons.values(), ...this.extras]) {
       const d = p.distToPlayer;
-      const detail = d < 35 ? 1 : d < 90 ? ((k++ + Math.floor(this.t * 20)) % 3 === 0 ? 1 : 0) : 0;
-      p.update(detail ? (d < 35 ? dt : dt * 3) : dt, cam, detail);
+      // nah jedes Bild, mittel jedes 2., fern jedes 4. Bild animieren (Logik ist der Engpass, nicht die Grafikkarte)
+      const every = d < 18 ? 1 : d < 45 ? 2 : 4;
+      const detail = d < 90 && (k++ + this.frameNo) % every === 0 ? 1 : 0;
+      p.update(dt, cam, detail ? every : 0); // Bewegung immer mit echter Zeit, Animation mit zusammengefasster
       // weit weg unsichtbar (in der dichten Stadt ohnehin verdeckt), Schatten nur nah: Figuren sind der teuerste Teil des Bildes
       p.root.visible = d < 85;
       const shadow = d < 30;

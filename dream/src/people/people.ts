@@ -233,7 +233,7 @@ export class Person {
     this.distToPlayer = Math.hypot(cam.x - this.root.position.x, cam.z - this.root.position.z);
     if (detail > 0) {
       this.root.updateMatrixWorld(true);
-      this.rig.update(dt, this.pose, this.speed, this.phase);
+      this.rig.update(dt * detail, this.pose, this.speed, this.phase); // detail = Bilder seit der letzten Animation
     }
     if (this.phone?.mesh.visible) this.placePhone();
     // Kopfanker: knapp über dem Kopf
