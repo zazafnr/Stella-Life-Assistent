@@ -160,12 +160,33 @@ export function createBuildings(): THREE.Group {
     place(all, parts, new THREE.Matrix4().makeTranslation(t.x, y, t.z), y, 3.8);
   }
   group.add(fountain(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r, mats));
+  for (const c of CHANNELS) group.add(channel(c, mats));
   addMerged(group, all, mats, true);
   return group;
 }
 
 /** Brunnen an der Skyport Plaza: rundes Becken mit weißem Rand, Lichtring, spiegelndem Wasser und Fontänen */
 export const FOUNTAIN = { x: 103, z: -3, r: 5 };
+
+/** Wasserbecken längs in der Mitte der Market Street (Lücke am Market Square, wo eine Szene spielt) */
+export const CHANNELS = [{ x0: -62, x1: -22, z: -40, w: 2.2 }, { x0: 4, x1: 62, z: -40, w: 2.2 }];
+function channel(c: { x0: number; x1: number; z: number; w: number }, mats: Record<Part, THREE.Material>): THREE.Group {
+  const g = new THREE.Group(); g.name = 'channel';
+  const len = c.x1 - c.x0, cx = (c.x0 + c.x1) / 2;
+  const y = ground(cx, c.z);
+  const parts = emptyParts();
+  parts.white.push(ring(len + 0.7, c.w + 0.7, 0.6, 0.35, 0.32, -0.05));          // Steinrand
+  parts.cool.push(ring(len + 0.74, c.w + 0.74, 0.62, 0.03, 0.03, 0.02));         // Lichtleiste unten am Rand
+  const all = new Map<string, THREE.BufferGeometry[]>();
+  place(all, parts, new THREE.Matrix4().makeTranslation(cx, y, c.z), y, 3.8, 1e6);
+  addMerged(g, all, mats, true);
+  const ripples = waveNormals(256); ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping; ripples.repeat.set(len / 3, c.w / 3);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(len, c.w), new THREE.MeshPhysicalMaterial({ color: 0x14465e, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: ripples, normalScale: new THREE.Vector2(0.25, 0.25) }));
+  water.rotation.x = -Math.PI / 2; water.position.set(cx, y + 0.2, c.z); water.receiveShadow = true;
+  water.onBeforeRender = () => { const t = performance.now() / 1000; ripples.offset.set(t * 0.04, t * 0.02); };
+  g.add(water);
+  return g;
+}
 function fountain(x: number, z: number, r: number, mats: Record<Part, THREE.Material>): THREE.Group {
   const g = new THREE.Group(); g.name = 'fountain';
   const y = ground(x, z);

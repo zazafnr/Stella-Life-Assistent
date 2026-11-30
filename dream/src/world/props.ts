@@ -54,7 +54,8 @@ export function createProps(base: string): THREE.Group {
       }
     }
     // Pflanzkübel auf der Market Street
-    for (let x = -70; x <= 60; x += 22) put('planter', x, -40 + ((x / 22) % 2 ? 2.6 : -2.6), 0);
+    // (Mitte der Market Street: jetzt Wasserbecken, buildings.ts) – Kübel nur noch an den Beckenenden
+    for (const x of [-66, -18, 0, 66]) put('planter', x, -40, Math.PI / 2);
     // alles steht still: je Material ein Mesh (vorher ~430 Einzelteile = ~430 Zeichenbefehle, dazu Schatten)
     flattenStatic(group);
   }).catch((e) => console.warn('props', e));

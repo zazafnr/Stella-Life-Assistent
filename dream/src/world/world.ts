@@ -15,7 +15,7 @@ import { Phone } from '../ui/phone';
 import { installBubbleCss } from '../ui/bubbles';
 import { LAKE, PATHS, PLAZAS, SPOTS, BUILDINGS } from './layout';
 import { STREET_TREES } from './trees';
-import { FOUNTAIN } from './buildings';
+import { FOUNTAIN, CHANNELS } from './buildings';
 import { Traffic } from './traffic';
 import { Birds } from './birds';
 import { createProps } from './props';
@@ -77,6 +77,7 @@ export class World {
     };
     o.player.onBlocked = (_w, at) => this.blocked(at);
     o.player.dynamic.push({ x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 0.3 });
+    for (const c of CHANNELS) for (let x = c.x0 + 0.8; x <= c.x1 - 0.8; x += 1.4) o.player.dynamic.push({ x, z: c.z, r: c.w / 2 + 0.25 });
     ov.canvas.addEventListener('click', () => { if (!this.phone.open) { o.player.lock(); void this.audio.resume(); } });
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.onResize);
@@ -130,7 +131,8 @@ export class World {
     // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
     // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
     const walkers = ['h-amani', 'h-lukas', 'h-kenji', 'h-mei', 'h-kofi', 'h-ruth', 'h-lena', 'h-tayo', 'h-sofia', 'h-hiro', 'x-walker', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener'];
-    const routes = PATHS.map((p) => p.pts);
+    // Market Street (PATHS[1]) bekommt eigene Spaziergänger links/rechts vom Wasserbecken (unten)
+    const routes = PATHS.filter((_, i) => i !== 1).map((p) => p.pts);
     let i = 0;
     // belebt wie im Zielbild: jede Figur dreimal auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)
     for (let copy = 0; copy < 2; copy++) for (const id of walkers) {
@@ -151,6 +153,24 @@ export class World {
       this.o.gfx.scene.add(p.root);
       this.extras.push(p);
       i++;
+    }
+    // belebte Market Street wie im Zielbild: beidseits des Beckens auf und ab
+    {
+      const ids = ['h-amani', 'h-lukas', 'h-kenji', 'h-mei', 'h-kofi', 'h-ruth', 'h-lena', 'h-tayo', 'h-sofia', 'h-hiro', 'h-mei', 'h-tayo', 'h-lukas', 'h-amani'];
+      for (let k = 0; k < ids.length; k++) {
+        const model = await loader.load(ids[k]!).catch(() => null);
+        if (!model) continue;
+        const p = new Person(ids[k]!, model);
+        const side = k % 2 ? 1 : -1, z = -40 + side * (2.6 + (k % 3) * 0.9);
+        const pts = [new THREE.Vector3(-78, 0, z), new THREE.Vector3(66, 0, z)];
+        p.route = side > 0 ? pts : [...pts].reverse();
+        p.routeI = k % 2;
+        const t = (k * 0.137) % 1;
+        p.place(-78 + 144 * t, z, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+        p.pose = 'walk'; p.walkSpeed = 0.95 + (k % 4) * 0.12;
+        this.o.gfx.scene.add(p.root);
+        this.extras.push(p);
+      }
     }
     // Leute, die verweilen (wie im Zielbild): sitzen auf den Pflanzringen der Allee, stehen in Grüppchen auf den Plätzen
     const ids = ['h-lukas', 'h-mei', 'h-kofi', 'h-sofia', 'h-amani', 'h-hiro', 'h-lena', 'h-tayo', 'h-ruth', 'h-kenji'];
