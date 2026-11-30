@@ -15,7 +15,7 @@ export const PATHS: Path[] = [
   // Hauptachse West–Ost: Park → Market Street → Skyport → Garden Homes
   { pts: [[-260, 10], [-200, 0], [-120, -10], [-80, -40], [70, -40], [110, -20], [160, -5], [260, -5]], w: 8, kind: 'street' },
   // Market Street (breite Fußgängerzone)
-  { pts: [[-80, -40], [70, -40]], w: 18, kind: 'plaza' },
+  { pts: [[-80, -40], [70, -40]], w: 30, kind: 'plaza' },
   // Park-Rundweg um den See (Joggingweg)
   { pts: ellipse(LAKE.x, LAKE.z, LAKE.rx + 12, LAKE.rz + 10, 36), w: 3.2, kind: 'gravel' },
   // Park-Querweg
