@@ -11,6 +11,7 @@ Bisher lief die Arbeit in einer Cloud-Sitzung ohne Grafikkarte, dort war jedes T
 - **Menschen:** moderne MPFB-Figuren (CC0) über `blender/people_mpfb.py` – Statisten `h-…`, Hauptfiguren `m-…` aus `cast.ts`; Gesichtsformen; Rocketbox nur noch für Kinder/Berufskleidung/Helm/Kopftuch.
 - **Ansprechbare Figuren** tragen ein weißes Dreieck über dem Kopf (`director.ts` `updateMarks`).
 - **Leistung:** CPU-/Draw-Call-begrenzt; Details und Messwerte im Vault `Abläufe/Traumwelt.md`.
+- Offline starten: `python scripts/traumwelt-offline.py` (bzw. `Documents/Stella/Traumwelt starten.bat`), statt `wrangler dev`.
 - Testen ohne Ton: `?mute`. Schnellstart: `(await import((await (await fetch('/assets/dream/manifest.json')).json()).js)).enter({district:'park', fast:true})`.
 
 ## 1. Worum es geht

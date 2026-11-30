@@ -90,6 +90,10 @@ cd .. && python3 scripts/build-site.py    # setzt den Dateinamen in site.js ein
 
 Testen ohne Maus/GPU geht mit `/stella/?dream=force`; Playwright läuft mit SwiftShader, ist aber langsam.
 
+**Offline starten** (ohne Internet, ohne Cloudflare): `python scripts/traumwelt-offline.py` liefert `site/public/` auf `http://127.0.0.1:8787` aus
+und öffnet `/stella/?fps#dream`. Auf dem Entwickler-PC liegt dafür `Documents/Stella/Traumwelt starten.bat`. Ohne Internet fehlen nur die
+Google-Schrift (Ersatzschrift) und die echte Stella-App im Handy.
+
 ## Stimmen
 
 - **Erzeugung:** `gpt-4o-mini-tts` je Figur mit fester Stimme und Regieanweisung.
