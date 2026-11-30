@@ -40,6 +40,37 @@ export class Director {
     }
     this.peek = document.createElement('div'); this.peek.className = 'd-peek';
     layer.appendChild(this.peek);
+    if (!document.getElementById('dream-mark-style')) {
+      const st = document.createElement('style'); st.id = 'dream-mark-style';
+      st.textContent = `#dream-root .d-mark{position:absolute;left:0;top:0;width:18px;height:14px;margin:-14px 0 0 -9px;pointer-events:none;opacity:0;transition:opacity .4s;will-change:transform,opacity}
+#dream-root .d-mark i{position:absolute;inset:0;background:#fff;clip-path:polygon(0 0,100% 0,50% 100%);border-radius:2px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45));animation:d-mark-bob 2.4s ease-in-out infinite}
+#dream-root .d-mark.on i{animation:d-mark-bob 2.4s ease-in-out infinite,d-mark-pulse 1.2s ease-in-out infinite}
+@keyframes d-mark-bob{50%{transform:translateY(-4px)}}
+@keyframes d-mark-pulse{50%{filter:drop-shadow(0 0 6px rgba(255,255,255,.95)) drop-shadow(0 1px 3px rgba(0,0,0,.4))}}`;
+      document.head.appendChild(st);
+    }
+  }
+
+  /** Markierung (umgedrehtes weißes Dreieck) über Figuren, mit denen gerade etwas passieren kann */
+  private marks = new Map<Group, HTMLDivElement>();
+  private updateMarks(cam: THREE.Vector3, w: number, h: number, focusGroup: Group | null) {
+    const v = new THREE.Vector3();
+    for (const g of this.groups) {
+      const lead = g.people.values().next().value as Person | undefined;
+      let el = this.marks.get(g);
+      const show = !!lead && lead.root.visible && g.state === 'idle' && !this.current && lead.distToPlayer < 32;
+      if (!show) { if (el) el.style.opacity = '0'; continue; }
+      if (!el) { el = document.createElement('div'); el.className = 'd-mark'; el.innerHTML = '<i></i>'; this.layer.appendChild(el); this.marks.set(g, el); }
+      lead!.head.getWorldPosition(v); v.y += 0.18;
+      v.project(this.camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.opacity = '0'; continue; }
+      const d = lead!.distToPlayer;
+      const scale = Math.max(0.6, Math.min(1.3, 6 / Math.max(3, d)));
+      el.style.transform = `translate(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px) scale(${scale.toFixed(2)})`;
+      el.style.opacity = String(Math.max(0, Math.min(0.95, (32 - d) / 14)));
+      el.classList.toggle('on', g === focusGroup);
+    }
+    void cam;
   }
 
   private updatePeek(cam: THREE.Vector3, w: number, h: number) {
@@ -147,6 +178,7 @@ export class Director {
       }
     }
     this.focus = best?.p ?? null;
+    this.updateMarks(cam, w, h, best?.g ?? null);
     if (best && best.g.state === 'idle' && !this.current) void this.play(best.g);
     // Szenario abbrechen, wenn man weggeht
     if (this.current && this.current.g.anchor.distanceTo(new THREE.Vector3(cam.x, 0, cam.z)) > 30) this.current.cancel = true;
@@ -286,7 +318,7 @@ export class Director {
 
   updateScreens() { for (const s of this.screens.values()) s.draw(); }
 
-  dispose() { for (const b of this.bubbles) b.close(); this.peek.remove(); }
+  dispose() { for (const b of this.bubbles) b.close(); this.peek.remove(); for (const m of this.marks.values()) m.remove(); }
 }
 
 function arrange(i: number, n: number, face: number): [number, number, number] {
