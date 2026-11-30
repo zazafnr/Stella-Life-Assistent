@@ -79,6 +79,9 @@ export class PeopleLoader {
           if (m.isMesh) {
             slimMorphs(m);
             m.castShadow = true; m.receiveShadow = true;
+            // kleine Gesichtsteile: nie Schatten, aus der Ferne ausgeblendet (world.ts)
+            const mn = (Array.isArray(m.material) ? m.material[0]! : m.material).name.toLowerCase();
+            if (/eyebrow|eyelash|low-poly|high-poly/.test(mn)) { m.userData.face = true; m.castShadow = false; }
             m.frustumCulled = false; // Skinned-Bounding-Box stimmt bei geänderter Pose nicht
             for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
               mat.envMapIntensity = 0.7;

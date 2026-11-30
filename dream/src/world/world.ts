@@ -260,7 +260,9 @@ export class World {
       // weit weg unsichtbar (in der dichten Stadt ohnehin verdeckt), Schatten nur nah: Figuren sind der teuerste Teil des Bildes
       p.root.visible = d < 85;
       const shadow = d < 30;
-      if (p.root.userData.shadow !== shadow) { p.root.userData.shadow = shadow; p.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = shadow; }); }
+      if (p.root.userData.shadow !== shadow) { p.root.userData.shadow = shadow; p.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = shadow && !o.userData.face; }); }
+      const face = d < 20; // Augen, Brauen, Wimpern sieht man aus der Ferne nicht
+      if (p.root.userData.faceOn !== face) { p.root.userData.faceOn = face; p.root.traverse((o) => { if (o.userData.face) o.visible = face; }); }
     }
     t0 = this.mark('people', t0);
     for (const d of this.ducks) {

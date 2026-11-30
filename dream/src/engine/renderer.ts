@@ -25,6 +25,10 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Sonne steht still: Schattenkarte nur jedes zweite Bild neu (bewegte Figuren höchstens ein Bild verzögert)
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  let frame = 0;
   renderer.info.autoReset = true;
 
   const scene = new THREE.Scene();
@@ -68,6 +72,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
       ao.enabled = q !== 'low';
       ao.setQualityMode(q === 'high' ? 'Medium' : 'Performance');
       gfx.onQuality?.(q);
+      renderer.shadowMap.needsUpdate = true;
       gfx.resize();
     },
     resize() {
@@ -78,7 +83,7 @@ export function createGfx(canvas: HTMLCanvasElement): Gfx {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
-    render(dt) { composer.render(dt); },
+    render(dt) { if (frame++ % 2 === 0) renderer.shadowMap.needsUpdate = true; composer.render(dt); },
   };
   gfx.setQuality('high');
   return gfx;
