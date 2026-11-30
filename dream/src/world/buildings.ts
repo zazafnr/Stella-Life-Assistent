@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, type Building } from './layout';
 import { STREET_TREES } from './trees';
+import { waveNormals } from './water';
 import { ground } from './terrain';
 import { type Parts, type Part, emptyParts, makeMaterials, rng, seedOf, terrace, tower, slab, ring, box, bush, smallTree, holoTexture, place, tint } from './arch';
 
@@ -171,19 +172,37 @@ function fountain(x: number, z: number, r: number, mats: Record<Part, THREE.Mate
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.32, 12, 64), mats.white); rim.rotation.x = Math.PI / 2; rim.position.set(x, y + 0.35, z); rim.castShadow = true; rim.receiveShadow = true;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 64, 1, true), mats.white); wall.position.set(x, y + 0.15, z);
   const glow = new THREE.Mesh(new THREE.TorusGeometry(r + 0.33, 0.035, 6, 96), mats.cool); glow.rotation.x = Math.PI / 2; glow.position.set(x, y + 0.08, z);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(r - 0.05, 64), new THREE.MeshPhysicalMaterial({ color: 0x1d5a78, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.02 }));
+  // bewegte Wasseroberfläche: Wellen-Normalen wie beim See, Textur wandert (siehe top.onBeforeRender)
+  const ripples = waveNormals(256); ripples.repeat.set(2.5, 2.5);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(r - 0.05, 64), new THREE.MeshPhysicalMaterial({ color: 0x14465e, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: ripples, normalScale: new THREE.Vector2(0.35, 0.35) }));
   water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.42, z); water.receiveShadow = true;
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 0.8, 32), mats.metal); core.position.set(x, y + 0.6, z);
   g.add(rim, wall, glow, water, core);
-  const jetMat = new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.55, depthWrite: false });
+  // Wasserstrahl: halbtransparent, Struktur läuft nach oben, Ränder heller (Fresnel), Enden weich – additiv, damit es leuchtet
+  const jetMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying float vRim; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0);
+      vec3 n = normalize(normalMatrix * normal); vRim = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vRim;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        float streak = n(vec2(vUv.x * 18.0, vUv.y * 7.0 - uTime * 3.2)) * 0.7 + n(vec2(vUv.x * 40.0, vUv.y * 15.0 - uTime * 5.0)) * 0.3;
+        float ends = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.75, 1.0, vUv.y));
+        float a = (0.18 + 0.5 * streak) * (0.45 + 0.8 * vRim) * ends;
+        gl_FragColor = vec4(vec3(0.82, 0.93, 1.0) * a, a);
+      }`,
+  });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, 1.6 + (i % 2) * 0.8, 8), jetMat);
+    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 1.6 + (i % 2) * 0.8, 12, 1, true), jetMat);
     j.position.set(x + Math.cos(a) * r * 0.55, y + 1.2 + (i % 2) * 0.4, z + Math.sin(a) * r * 0.55);
     j.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
     g.add(j);
   }
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.6, 8), jetMat); top.position.set(x, y + 2.3, z); g.add(top);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.2, 2.6, 14, 1, true), jetMat); top.position.set(x, y + 2.3, z); g.add(top);
+  top.onBeforeRender = () => { const t = performance.now() / 1000; jetMat.uniforms.uTime!.value = t; ripples.offset.set(t * 0.05, t * 0.035); }; // Gruppen bekommen kein onBeforeRender
   return g;
 }
 

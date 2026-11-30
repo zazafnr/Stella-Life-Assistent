@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Water } from 'three/examples/jsm/objects/Water.js';
 import { LAKE, WATER_LEVEL } from './layout';
 
-function waveNormals(size = 256): THREE.Texture {
+export function waveNormals(size = 256): THREE.Texture {
   const h = new Float32Array(size * size);
   // kachelbare Summe von Wellen
   const waves: [number, number, number, number][] = [];
