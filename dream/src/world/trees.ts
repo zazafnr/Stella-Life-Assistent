@@ -153,7 +153,7 @@ export function createTrees(): Trees {
       trees.push(t);
       for (const part of [t.branchesMesh, t.leavesMesh]) {
         const mat = part.material as THREE.MeshPhongMaterial;
-        if (part === t.leavesMesh) { patchLeaves(mat); mat.color.setRGB(0.92, 1.18, 0.78); } // saftiger, gesünder
+        if (part === t.leavesMesh) { patchLeaves(mat); mat.color.setRGB(0.92, 1.18, 0.78); mat.emissive?.setRGB(0.045, 0.08, 0.022); } // saftiger, Licht scheint durchs Laub
         const inst = new THREE.InstancedMesh(part.geometry, mat, mine.length);
         inst.count = 0;
         if (part === t.leavesMesh && lod === 'near') inst.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest || 0.5 });
