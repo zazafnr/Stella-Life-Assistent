@@ -133,11 +133,13 @@ function cloudLayer(): THREE.Mesh {
       void main(){
         if (vDir.y < 0.02) discard;
         vec2 uv = vDir.xz / (vDir.y + 0.12) * 1.6 + vec2(uTime*0.004, uTime*0.0015);
+        // Haufenwolken: deutlichere Ballen mit hellen Kuppen und leicht grauer Unterseite (wie im Zielbild)
         float c = fbm(uv);
-        c = smoothstep(0.52, 0.85, c);
-        float horizon = smoothstep(0.02, 0.25, vDir.y);
-        float shade = mix(0.82, 1.0, fbm(uv*1.7+3.));
-        gl_FragColor = vec4(vec3(1.0, 0.985, 0.97)*shade*1.4, c * horizon * 0.85);
+        float body = smoothstep(0.5, 0.72, c);
+        float top = smoothstep(0.55, 0.95, fbm(uv * 1.9 + vec2(2.3, 7.1)));
+        float horizon = smoothstep(0.02, 0.22, vDir.y);
+        vec3 col = mix(vec3(0.72, 0.76, 0.84), vec3(1.0, 0.985, 0.96), 0.45 + 0.55 * top);
+        gl_FragColor = vec4(col * 1.45, body * horizon * 0.95);
       }`,
   });
   const m = new THREE.Mesh(geo, mat);

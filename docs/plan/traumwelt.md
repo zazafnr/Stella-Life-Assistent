@@ -50,11 +50,12 @@ Eigenes npm-Paket, getrennt von den Workspaces. Es wird nicht vom Server oder de
 |---|---|
 | `src/main.ts` | Einstieg `enter({ district })`: Einschlafen, Laden, Aufwachen, Zurück |
 | `src/engine/` | Renderer + Nachbearbeitung (N8AO, Bloom, AgX, SMAA, Vignette), Spieler, Körper, Ton (WebAudio-Synthese + räumliche Stimmen) |
-| `src/world/` | Grundriss (`layout.ts`), Gelände/Gras/See/Himmel, Bäume (ez-tree), Gebäude (prozedural), Verkehr, Vögel, Kleinkram |
+| `src/world/` | Grundriss (`layout.ts`, Verdichtung, Luftspuren `AIR_LANES`, äußerer Ring `OUTER`), Gelände/Gras/See/Himmel, Bäume (ez-tree), Architektur-Baukasten (`arch.ts`: Glas-Shader, Terrassen, Türme), Gebäude (`buildings.ts`), ferne Skyline (`skyline.ts`), Verkehr, Vögel, Kleinkram |
 | `src/people/` | Laden der Figuren, prozedurale Animation fürs Bip01-Skelett (`rig.ts`), Handy-Bildschirme |
 | `src/scenes/director.ts` | Regie der Szenarien |
 | `src/ui/` | Overlay, Übergänge, Blasen, eigenes Handy |
-| `blender/models.py` | eigene Modelle (Flugautos, Sky-Bus, Müllauto, Lieferwagen, Bank, Rollstuhl, Laterne …), headless Blender |
+| `blender/models.py` | eigene Modelle (Flugautos, Sky-Bus, Müllauto, Lieferwagen, Bank, Rollstuhl, Laterne, Pflanzkübel …) → `vehicles-v3.glb`, `props-v3.glb` (gltfpack `-cc -kn -km`) |
+| `blender/people_mpfb.py` | moderne Menschen mit MPFB (MakeHuman-Plugin, Assets CC0): Statisten `h-…`, Hauptfiguren `m-…` automatisch aus `scenarios/cast.ts` |
 | `tools/` | `build.mjs` (esbuild), `assets.mjs` (Texturen/Figuren holen), `people.py` (Hautton, Texturen verkleinern), `voices.mjs` (Stimmen) |
 
 Ausgabe in `site/public/assets/dream/`. Sie wird eingecheckt, so wie der Film, insgesamt ca. 60 MB:
@@ -76,7 +77,12 @@ cd dream && npm ci
 node tools/assets.mjs textures            # Poly-Haven-Texturen (CC0) → tex/*.webp
 node tools/assets.mjs people              # Rocketbox-Figuren (MIT) → .cache/people
 python3 tools/people.py                   # Hautton, Texturen → assets/dream/people (dauert ~10 min)
-/opt/blender/blender -b -P blender/models.py -- ../site/public/assets/dream/models
+blender -b -P blender/models.py -- <ordner>  # danach: npx gltfpack -i <ordner>/x.glb -o ../site/public/assets/dream/models/x.glb -cc -kn -km
+# Menschen (MPFB-Extension installiert, makehuman_system_assets_cc0.zip per mpfb.load_pack geladen):
+#   Besetzung als JSON: esbuild-Bündel von scenarios/cast.ts (CAST) → cast.json
+blender -b -P blender/people_mpfb.py -- <ordner>                    # Statisten h-…
+blender -b -P blender/people_mpfb.py -- <ordner> --cast cast.json   # Hauptfiguren m-…
+#   danach gltfpack -cc -kn -km nach ../site/public/assets/dream/people/<id>-vN.glb
 OPENAI_API_KEY=… node --experimental-strip-types tools/voices.mjs   # Stimmen + Wort-Zeitstempel (nur neue/geänderte Zeilen)
 npm run typecheck && npm run build        # → dream-<hash>.js + manifest.json
 cd .. && python3 scripts/build-site.py    # setzt den Dateinamen in site.js ein
@@ -119,6 +125,7 @@ Testen ohne Maus/GPU geht mit `/stella/?dream=force`; Playwright läuft mit Swif
 ## Lizenzen
 
 - **Figuren und Tiere:** Microsoft Rocketbox (MIT). Die GLB-Fassung stammt von `codepawl/rocketbox-avatars-glb`, die Lizenz liegt bei.
+- **Moderne Menschen (`h-…`, `m-…`):** erzeugt mit MPFB (Code GPL, nicht ausgeliefert), Körper/Haut/Haare/Kleidung aus `makehuman_system_assets` (CC0).
 - **Texturen:** Poly Haven (CC0).
 - **Bäume:** ez-tree (MIT).
 - **Code:** three.js (MIT), postprocessing (Zlib), n8ao (ISC).
@@ -129,5 +136,6 @@ Alles ist in `CREDITS.txt` aufgeführt.
 ## Offen
 
 - **Stimmen:** Die Vertonung lief noch nicht, weil das OpenAI-Konto kein Guthaben hatte. Nach dem Aufladen `tools/voices.mjs` starten, dann `npm run build` und den Site-Build ausführen.
-- **Feinschliff:** Leistung auf echten Rechnern messen (Ziel 60 fps auf Mittelklasse-GPU). Zum Nachbessern: Gebäude-Details, Innenräume, Wetterwechsel, mehr Statisten.
+- **Feinschliff:** Leistung auf echten Rechnern messen (Ziel 60 fps auf Mittelklasse-GPU; Kostentreiber Bäume, Gras, Figuren, AO). Zum Nachbessern: Innenräume, Wetterwechsel.
+- **Figuren:** Kinder, Berufskleidung, Helm und Kopftuch sind noch Rocketbox (im CC0-Paket fehlen passende Teile); MPFB-Figuren haben keine Gesichts-Morphs (kein Lippen-/Blinzel-Spiel).
 - **Animation:** Animation der Figuren aus echten Bewegungsdaten statt prozedural.

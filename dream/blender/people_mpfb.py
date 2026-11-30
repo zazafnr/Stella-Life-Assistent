@@ -16,6 +16,7 @@ from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.assetservice import AssetService
 from bl_ext.user_default.mpfb.services.objectservice import ObjectService
 from bl_ext.user_default.mpfb.services.exportservice import ExportService
+from bl_ext.user_default.mpfb.services.targetservice import TargetService
 
 DATA = AssetService.get_user_data_dir() if hasattr(AssetService, 'get_user_data_dir') else None
 
@@ -179,11 +180,11 @@ def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
         smallsat = (blur.max(-1) - blur.min(-1)) / np.maximum(blur.max(-1), 1e-4)
         bluish = ((blur[..., 2] > blur[..., 0] * 1.25) & (smallsat > 0.2))
         # ausgewaschene Stellen liegen inmitten von Denim: Maske ausdehnen und Löcher darin schließen
-        for _ in range(3):
+        for _ in range(6):
             g = bluish.copy()
             g[1:] |= bluish[:-1]; g[:-1] |= bluish[1:]; g[:, 1:] |= bluish[:, :-1]; g[:, :-1] |= bluish[:, 1:]
             bluish = g
-        for _ in range(2):
+        for _ in range(4):
             g = bluish.copy()
             g[1:] &= bluish[:-1]; g[:-1] &= bluish[1:]; g[:, 1:] &= bluish[:, :-1]; g[:, :-1] &= bluish[:, 1:]
             bluish = g
@@ -199,6 +200,48 @@ def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
     px[..., :3] = new
     img.pixels[:] = px.ravel()
     img.pack()
+
+
+# Gesichtsformen aus den eingebauten MakeHuman-Ausdruckszielen, unter den Namen, die rig.ts (Rocketbox) erwartet
+FACE = {'eye-left-closure': 'AK_09_EyeBlinkLeft', 'eye-right-closure': 'AK_10_EyeBlinkRight', 'mouth-open': 'AA_VI_10_aa',
+        'mouth-pursing': 'AA_VI_13_O', 'mouth-retraction': 'AA_VI_11_E', 'mouth-corner-puller': 'AK_44_MouthSmileLeft'}
+
+
+def add_face_targets(body, race):
+    import bl_ext.user_default.mpfb as _mpfb
+    kind = ['african', 'asian', 'caucasian'][max(range(3), key=lambda i: race[i])]
+    root = os.path.join(os.path.dirname(_mpfb.__file__), 'data', 'targets', 'expression', 'units', kind)
+    for src, name in FACE.items():
+        path = os.path.join(root, src + '.target.gz')
+        if os.path.exists(path):
+            TargetService.load_target(body, path, weight=0.0, name=name)
+
+
+def keep_only_face_keys(body):
+    """Körperformen (Größe, Statur …) fest in die Grundform einbacken, nur die Gesichtsformen bleiben als Morphs"""
+    import numpy as np
+    me = body.data
+    if not me.shape_keys: return
+    kb = me.shape_keys.key_blocks
+    n = len(me.vertices)
+    get = lambda k: (lambda a: (k.data.foreach_get('co', a), a.reshape(n, 3))[1])(np.empty(n * 3, dtype=np.float64))
+    basis = get(kb[0])
+    final = basis.copy()
+    faces = set(FACE.values())
+    for k in kb[1:]:
+        if k.name not in faces and k.value != 0:
+            final += (get(k) - basis) * k.value
+    for k in kb[1:]:
+        if k.name in faces:
+            co = final + (get(k) - basis)
+            k.data.foreach_set('co', co.ravel())
+    kb[0].data.foreach_set('co', final.ravel())
+    me.vertices.foreach_set('co', final.ravel())
+    for k in list(kb)[::-1]:
+        if k.name != kb[0].name and k.name not in faces:
+            body.shape_key_remove(k)
+    me.update()
+    print('GESICHT', [k.name for k in me.shape_keys.key_blocks])
 
 
 def fit_rig(body, rig):
@@ -273,6 +316,7 @@ def build(pid, d):
         'race': {'african': d['race'][0], 'asian': d['race'][1], 'caucasian': d['race'][2]},
     }
     body = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro)
+    add_face_targets(body, d['race'])
     # Körperform (Makro-Ziele als Formschlüssel) zuerst fest einbacken, Hilfsgeometrie behalten: Das Skelett wird sonst an der
     # Grundform ohne Größe/Statur ausgerichtet und liegt neben dem Körper (Gelenke = falsche Drehpunkte)
     ExportService.bake_modifiers_remove_helpers(body, bake_masks=False, bake_subdiv=False, remove_helpers=False)
@@ -299,6 +343,7 @@ def build(pid, d):
         restyle_hair(next(o for o in bpy.data.objects if o.type == 'MESH' and o.name.endswith(d['hair'])), d['hc'])
     # Formen (Makro-Ziele) einbacken, verdeckte Körperteile und Hilfsgeometrie entfernen
     ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, bake_subdiv=False, remove_helpers=True)
+    keep_only_face_keys(body)
     # Transparenz: nur Haare, Brauen, Wimpern ausgeschnitten (alphaTest), alles andere deckend
     for o in bpy.data.objects:
         if o.type != 'MESH': continue
@@ -343,7 +388,7 @@ def export(pid, rig, path):
     for c in rig.children_recursive: c.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
-                              export_skins=True, export_morph=False, export_animations=False, export_materials='EXPORT', export_image_format='WEBP')
+                              export_skins=True, export_morph=True, export_morph_normal=False, export_animations=False, export_materials='EXPORT', export_image_format='WEBP')
 
 
 def main():
