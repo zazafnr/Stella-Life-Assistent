@@ -155,6 +155,7 @@ def main():
     done = {}
     for pid, p in people.items():
         if pid == '_': continue
+        if p['base'].startswith('h-'): continue  # MPFB-Figuren: dream/blender/people_mpfb.py
         key = (p['base'], p['skin'])
         if key in done: continue
         name, src = process(p['base'], p['skin'], preview)
@@ -163,7 +164,7 @@ def main():
         print(f'{name:34s} {size:5d} KB  Hautquelle {src}')
     keep = {n + '.glb' for n in done.values()}
     for f in os.listdir(OUT):
-        if f.endswith('.glb') and f not in keep: os.remove(os.path.join(OUT, f))
+        if f.endswith('.glb') and f not in keep and not f.startswith('h-'): os.remove(os.path.join(OUT, f))
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024
     print(f'{len(done)} Dateien, {total / 1024:.1f} MB')
 

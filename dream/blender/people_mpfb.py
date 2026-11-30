@@ -143,6 +143,48 @@ def restyle_clothes(obj, light, dark, ao_path=None, mode='two'):
     img.pack()
 
 
+def fit_rig(body, rig):
+    """Skelett an den Körper anpassen: Knochenanfang/-ende in den Schwerpunkt der Gelenk-Würfel (Vertexgruppe joint-…),
+    mit allen Formschlüsseln (Größe, Statur, Alter) eingerechnet. MPFB lässt sonst die Standardpositionen stehen."""
+    import numpy as np
+    me = body.data
+    n = len(me.vertices)
+    basis = np.empty(n * 3, dtype=np.float64); me.vertices.foreach_get('co', basis); basis = basis.reshape(n, 3)
+    pos = basis.copy()
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks[1:]:
+            if kb.mute or kb.value == 0: continue
+            co = np.empty(n * 3, dtype=np.float64); kb.data.foreach_get('co', co)
+            pos += (co.reshape(n, 3) - basis) * kb.value
+    mw = np.array(body.matrix_world)
+    pos = pos @ mw[:3, :3].T + mw[:3, 3]
+    groups = {g.index: g.name for g in body.vertex_groups if g.name.startswith('joint-')}
+    acc = {}
+    for v in me.vertices:
+        for ge in v.groups:
+            name = groups.get(ge.group)
+            if name and ge.weight > 0.5:
+                a = acc.setdefault(name, [np.zeros(3), 0]); a[0] += pos[v.index]; a[1] += 1
+    cent = {k: a[0] / a[1] for k, a in acc.items() if a[1]}
+    import bl_ext.user_default.mpfb as _mpfb
+    spec = json.load(open(os.path.join(os.path.dirname(_mpfb.__file__), 'data', 'rigs', 'standard', 'rig.game_engine.json')))
+    inv = rig.matrix_world.inverted()
+    from mathutils import Vector
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True); bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    moved = 0
+    for eb in rig.data.edit_bones:
+        s = spec.get(eb.name)
+        if not s: continue
+        for end in ('head', 'tail'):
+            c = cent.get(s.get(end, {}).get('cube_name', ''))
+            if c is not None:
+                setattr(eb, end, inv @ Vector(c)); moved += 1
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print('SKELETT angepasst', moved, 'Enden aus', len(cent), 'Gelenken')
+
+
 def restyle_hair(obj, color):
     import numpy as np
     img = base_image(obj)
@@ -172,7 +214,7 @@ def build(pid, d):
         'proportions': 0.6, 'cupsize': 0.5, 'firmness': 0.5,
         'race': {'african': d['race'][0], 'asian': d['race'][1], 'caucasian': d['race'][2]},
     }
-    body = HumanService.create_human(mask_helpers=True, detailed_helpers=False, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro)
+    body = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True, feet_on_ground=True, scale=0.1, macro_detail_dict=macro)
     # Körperform (Makro-Ziele als Formschlüssel) zuerst fest einbacken, Hilfsgeometrie behalten: Das Skelett wird sonst an der
     # Grundform ohne Größe/Statur ausgerichtet und liegt neben dem Körper (Gelenke = falsche Drehpunkte)
     ExportService.bake_modifiers_remove_helpers(body, bake_masks=False, bake_subdiv=False, remove_helpers=False)
@@ -182,6 +224,7 @@ def build(pid, d):
     body.location.z -= lowest
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     HumanService.add_builtin_rig(body, 'game_engine', import_weights=True)
+    fit_rig(body, ObjectService.find_object_of_type_amongst_nearest_relatives(body, 'Skeleton'))
     HumanService.set_character_skin(asset('skins', d['skin'], 'mhmat'), body, skin_type='GAMEENGINE')
     eyes = AssetService.find_asset_absolute_path('low-poly/low-poly.mhclo', asset_subdir='eyes')
     HumanService.add_mhclo_asset(eyes, body, asset_type='Eyes', subdiv_levels=0, material_type='GAMEENGINE')
@@ -214,37 +257,7 @@ def build(pid, d):
     bpy.context.view_layer.update()
     sole = min((body.matrix_world @ v.co).z for v in body.data.vertices)
     ankle = min((rig.matrix_world @ rig.data.bones[n].head_local).z for n in ('foot_l', 'foot_r'))
-    # Versatz aus den Gewichten schätzen: Schwerpunkt der stark gewichteten Hautpunkte ≈ Knochenmitte
-    from mathutils import Vector
-    deltas = []
-    for n in ('thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'spine_02', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'):
-        g = body.vertex_groups.get(n)
-        if not g: continue
-        acc, cnt = Vector((0, 0, 0)), 0
-        for v in body.data.vertices:
-            for ge in v.groups:
-                if ge.group == g.index and ge.weight > 0.7:
-                    acc += body.matrix_world @ v.co; cnt += 1
-        if cnt < 10: continue
-        b = rig.data.bones[n]
-        mid = rig.matrix_world @ ((b.head_local + b.tail_local) / 2)
-        deltas.append(acc / cnt - mid)
-    if deltas:
-        d = sum(deltas, Vector((0, 0, 0))) / len(deltas)
-        d.x = 0.0  # seitlich symmetrisch
-        print('PRUEFUNG', pid, 'Sohle', round(sole, 3), 'Knöchel', round(ankle, 3), 'Versatz', tuple(round(x, 3) for x in d))
-        if d.length > 0.03:
-            # Ruhepose des Skeletts verschieben (verändert in Ruhe die Haut nicht, legt aber die Drehpunkte richtig)
-            bpy.ops.object.select_all(action='DESELECT')
-            rig.select_set(True); bpy.context.view_layer.objects.active = rig
-            bpy.ops.object.mode_set(mode='EDIT')
-            local = rig.matrix_world.inverted().to_3x3() @ d
-            for eb in rig.data.edit_bones:
-                eb.head += local; eb.tail += local
-            bpy.ops.object.mode_set(mode='OBJECT')
-            bpy.context.view_layer.update()
-            ankle2 = min((rig.matrix_world @ rig.data.bones[n].head_local).z for n in ('foot_l', 'foot_r'))
-            print('KORRIGIERT', pid, 'Knöchel jetzt', round(ankle2, 3))
+    print('PRUEFUNG', pid, 'Knöchel', round(ankle, 3))
     for b in rig.data.bones:
         if b.name in RENAME:
             old = b.name

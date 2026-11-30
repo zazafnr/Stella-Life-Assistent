@@ -128,12 +128,13 @@ export class World {
   /** Statisten: gehen auf Wegen, ein paar mit Hund */
   private async loadExtras(loader: PeopleLoader) {
     // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
-    const walkers = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener']; // MPFB-Figuren (h-…) folgen, sobald das Skelett passt
+    // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
+    const walkers = ['h-amani', 'h-lukas', 'h-kenji', 'h-mei', 'h-kofi', 'h-ruth', 'h-lena', 'h-tayo', 'h-sofia', 'h-hiro', 'x-walker', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener'];
     const routes = PATHS.map((p) => p.pts);
     let i = 0;
     // belebt wie im Zielbild: jede Figur dreimal auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)
-    for (let copy = 0; copy < 3; copy++) for (const id of walkers) {
-      if (copy > 0 && (id === 'x-girl' || id === 'x-boy')) continue;
+    for (let copy = 0; copy < 2; copy++) for (const id of walkers) {
+      if (copy > 0 && !id.startsWith('h-')) continue;
       const model = await loader.load(id).catch(() => null);
       if (!model) continue;
       const p = new Person(id, model);
@@ -152,7 +153,7 @@ export class World {
       i++;
     }
     // Leute, die verweilen (wie im Zielbild): sitzen auf den Pflanzringen der Allee, stehen in Grüppchen auf den Plätzen
-    const ids = ['x-business', 'x-business2', 'x-walker', 'x-walker2', 'x-walker3', 'x-doctor', 'x-chef', 'x-gardener'];
+    const ids = ['h-lukas', 'h-mei', 'h-kofi', 'h-sofia', 'h-amani', 'h-hiro', 'h-lena', 'h-tayo', 'h-ruth', 'h-kenji'];
     let n = 0;
     const freeOf = (x: number, z: number) => Object.values(SPOTS).every((s) => Math.hypot(s.x - x, s.z - z) > 6);
     const add = async (x: number, z: number, face: number, sit: boolean) => {

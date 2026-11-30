@@ -17,3 +17,8 @@ three.js – MIT · postprocessing – Zlib · n8ao – ISC · ez-tree (procedur
 
 ## Own models
 Vehicles, benches, wheelchair, lamps, planters (models/*.glb): made for Haven, 2126 with Blender (dream/blender/models.py). Buildings, terrain, grass, water, birds and the pyjama body are generated in code.
+
+People (h-*.glb): generated with MPFB – MakeHuman Plugin for Blender (code GPL-3.0, not shipped).
+Bodies, skins, hair, eyes, eyebrows, eyelashes and clothes from "makehuman_system_assets" – CC0 1.0,
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Clothes recoloured for Haven, 2126 (dream/blender/people_mpfb.py).
