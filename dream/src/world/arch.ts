@@ -17,10 +17,12 @@ export const seedOf = (s: string) => s.split('').reduce((a, c) => (a * 31 + c.ch
  */
 function glassMaterial(shop = false, silver = false): THREE.MeshPhysicalMaterial {
   const m = shop
-    ? new THREE.MeshPhysicalMaterial({ color: 0x2a2620, metalness: 0.4, roughness: 0.05, envMapIntensity: 1.0, clearcoat: 0.8, clearcoatRoughness: 0.03 })
+    ? new THREE.MeshPhysicalMaterial({ color: 0x2a2620, metalness: 0.35, roughness: 0.05, envMapIntensity: 0.75, clearcoat: 0.8, clearcoatRoughness: 0.03 })
     : silver
       ? new THREE.MeshPhysicalMaterial({ color: 0x8aa2b4, metalness: 0.85, roughness: 0.04, envMapIntensity: 1.9, clearcoat: 0.8, clearcoatRoughness: 0.04 })
       : new THREE.MeshPhysicalMaterial({ color: 0x1b4a72, metalness: 0.72, roughness: 0.05, envMapIntensity: 2.1, clearcoat: 0.8, clearcoatRoughness: 0.04 });
+  // Innenräume hinter dem Glas (Interior Mapping): Läden hell und warm, Büros in den Türmen gedämpft
+  const inside = shop ? '0.72' : silver ? '0.22' : '0.32';
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aArch;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\nvarying vec2 vArch;')
@@ -29,12 +31,13 @@ function glassMaterial(shop = false, silver = false): THREE.MeshPhysicalMaterial
       .replace('#include <common>', `#include <common>
 varying vec3 vWPos; varying vec3 vWNor; varying vec2 vArch;
 float gHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float gFrame; float gRnd; float gSide;`)
+float gFrame; float gRnd; float gSide; vec3 gRoom; float gFacing;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 an = abs(vWNor);
   gSide = 1.0 - smoothstep(0.55, 0.75, an.y);
-  float u = an.x > an.z ? vWPos.z : vWPos.x;
+  bool zAxis = an.x > an.z;
+  float u = zAxis ? vWPos.z : vWPos.x;
   float fh = max(vArch.y, 2.5);
   float fy = (vWPos.y - vArch.x) / fh;
   float fl = floor(fy), fv = fract(fy);
@@ -44,15 +47,50 @@ float gFrame; float gRnd; float gSide;`)
   gFrame = max(mull, band) * gSide;
   gRnd = gHash(vec2(cell, fl) + floor(vWPos.xz / 61.0) * 7.0);
   diffuseColor.rgb = mix(diffuseColor.rgb * (0.93 + 0.14 * gRnd), vec3(0.22, 0.24, 0.27), gFrame);
+
+  // Interior Mapping: Strahl von der Scheibe in einen Raum (Breite 1,55 m, Geschosshöhe, Tiefe 3,4 m)
+  vec3 tAx = zAxis ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+  vec3 nIn = -normalize(vec3(vWNor.x, 0.0, vWNor.z) + 1e-5);
+  vec3 vd = normalize(vWPos - cameraPosition);
+  float rx = dot(vd, tAx), ry = vd.y, rz = max(dot(vd, nIn), 0.02);
+  float W = 1.55, D = 3.4;
+  float px = cf * W, py = fv * fh;
+  float tx = rx > 0.0 ? (W - px) / rx : px / max(-rx, 1e-4);
+  float ty = ry > 0.0 ? (fh - py) / ry : py / max(-ry, 1e-4);
+  float tz = D / rz;
+  float t = min(tx, min(ty, tz));
+  vec3 h = vec3(px + rx * t, py + ry * t, rz * t);
+  float r2 = gHash(vec2(cell * 1.7 + 3.1, fl * 2.3 + 1.7));
+  // Raumfarben: warmes Weiß, Holz, Salbei, Hellgrau – je Raum verschieden
+  vec3 wall = r2 < 0.3 ? vec3(0.84, 0.78, 0.68) : r2 < 0.55 ? vec3(0.62, 0.45, 0.30) : r2 < 0.8 ? vec3(0.56, 0.64, 0.55) : vec3(0.74, 0.76, 0.78);
+  vec3 room;
+  if (t == tz) {
+    room = wall * (0.75 + 0.25 * h.y / fh);
+    // Regal/Theke als dunkler Streifen an der Rückwand
+    room *= 1.0 - 0.35 * step(0.18, h.y / fh) * step(h.y / fh, 0.42) * step(0.15, h.x / W) * step(h.x / W, 0.85);
+  } else if (t == ty) {
+    if (ry > 0.0) {
+      // Decke mit Leuchte in der Raummitte
+      float lamp = exp(-dot(vec2(h.x - W * 0.5, h.z - D * 0.45), vec2(h.x - W * 0.5, h.z - D * 0.45)) * 5.0);
+      room = vec3(0.92, 0.9, 0.86) * 0.8 + vec3(1.0, 0.86, 0.62) * lamp * 1.6;
+    } else {
+      room = mix(vec3(0.46, 0.33, 0.22), vec3(0.62, 0.6, 0.57), r2) * (0.55 + 0.45 * h.z / D);
+    }
+  } else {
+    room = wall * 0.78;
+  }
+  float lit = mix(0.25, 1.0, step(0.22, gRnd));           // manche Räume dunkel (Jalousie, leer)
+  room *= lit * (1.0 - 0.55 * h.z / D);                   // nach hinten dunkler
+  gRoom = room * vec3(1.0, 0.93, 0.82);                    // warmes Innenlicht
+  gFacing = max(dot(-vd, normalize(vWNor)), 0.0);
 }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.03 + 0.05 * gRnd, 0.35, gFrame);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.8, gFrame);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += ${shop
-  ? 'vec3(1.0, 0.72, 0.42) * (0.015 + 0.07 * gRnd * gRnd + 0.9 * smoothstep(0.8, 0.9, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))) * (1.0 - smoothstep(0.9, 0.96, fract((vWPos.y - vArch.x) / max(vArch.y, 2.5))))) * (1.0 - gFrame) * gSide'
-  : 'vec3(1.0, 0.82, 0.58) * smoothstep(0.9, 1.0, gRnd) * (1.0 - gFrame) * gSide * 0.25'};`);
+// durchs Glas gesehen: frontal viel Innenraum, flach fast nur Spiegelung (Fresnel)
+totalEmissiveRadiance += gRoom * ${inside} * (1.0 - gFrame) * gSide * (1.0 - pow(1.0 - gFacing, 4.0));`);
   };
-  m.customProgramCacheKey = () => (shop ? 'haven-shop' : 'haven-glass');  // Silber teilt das Programm (nur andere Werte)
+  m.customProgramCacheKey = () => `haven-glass-${inside}`;
   return m;
 }
 
