@@ -3,7 +3,7 @@
 // Prozedural aus dem Grundriss (layout.ts); je Material und 120-m-Kachel zusammengeführt (wenige Draw-Calls, Culling für Kamera und Schatten).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILDINGS, type Building } from './layout';
+import { BUILDINGS, SPOTS, type Building } from './layout';
 import { STREET_TREES } from './trees';
 import { waveNormals } from './water';
 import { ground } from './terrain';
@@ -161,12 +161,35 @@ export function createBuildings(): THREE.Group {
   }
   group.add(fountain(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r, mats));
   for (const c of CHANNELS) group.add(channel(c, mats));
+  // moderne Bänke (weißer Sockel, Holzauflage, Lichtleiste darunter)
+  {
+    const all2 = new Map<string, THREE.BufferGeometry[]>();
+    for (const b of BENCHES) {
+      const parts = emptyParts();
+      parts.white.push(slab(2.4, 0.62, 0.38, 0.28, 0, 0.12));
+      parts.wood.push(slab(2.32, 0.54, 0.06, 0.24, 0.38, 0.02));
+      parts.cool.push(ring(2.0, 0.4, 0.18, 0.03, 0.02, 0.02));
+      const y = ground(b.x, b.z);
+      place(all2, parts, new THREE.Matrix4().compose(new THREE.Vector3(b.x, y, b.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.face), new THREE.Vector3(1, 1, 1)), y, 3.8, 1e6);
+    }
+    addMerged(group, all2, mats, true);
+  }
   addMerged(group, all, mats, true);
   return group;
 }
 
 /** Brunnen an der Skyport Plaza: rundes Becken mit weißem Rand, Lichtring, spiegelndem Wasser und Fontänen */
 export const FOUNTAIN = { x: 103, z: -3, r: 5 };
+
+/** Bänke an der Market Street, zwischen den Baumreihen und den Läden, Blick zur Mitte (face: 0 = Blick nach +z) */
+export const BENCHES: { x: number; z: number; face: number }[] = (() => {
+  const out: { x: number; z: number; face: number }[] = [];
+  for (let x = -68; x <= 60; x += 16) for (const [z, face] of [[-50.5, 0], [-29.5, Math.PI]] as const) {
+    if (Object.values(SPOTS).some((s) => Math.hypot(s.x - x, s.z - z) < 5)) continue;
+    out.push({ x, z, face });
+  }
+  return out;
+})();
 
 /** Wasserbecken längs in der Mitte der Market Street (Lücke am Market Square, wo eine Szene spielt) */
 export const CHANNELS = [{ x0: -62, x1: -22, z: -40, w: 2.2 }, { x0: 4, x1: 62, z: -40, w: 2.2 }];

@@ -15,7 +15,7 @@ import { Phone } from '../ui/phone';
 import { installBubbleCss } from '../ui/bubbles';
 import { LAKE, PATHS, PLAZAS, SPOTS, BUILDINGS } from './layout';
 import { STREET_TREES } from './trees';
-import { FOUNTAIN, CHANNELS } from './buildings';
+import { FOUNTAIN, CHANNELS, BENCHES } from './buildings';
 import { Traffic } from './traffic';
 import { Birds } from './birds';
 import { createProps } from './props';
@@ -78,6 +78,7 @@ export class World {
     o.player.onBlocked = (_w, at) => this.blocked(at);
     o.player.dynamic.push({ x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r + 0.3 });
     for (const c of CHANNELS) for (let x = c.x0 + 0.8; x <= c.x1 - 0.8; x += 1.4) o.player.dynamic.push({ x, z: c.z, r: c.w / 2 + 0.25 });
+    for (const b of BENCHES) for (const dx of [-0.65, 0.65]) o.player.dynamic.push({ x: b.x + dx, z: b.z, r: 0.5 });
     ov.canvas.addEventListener('click', () => { if (!this.phone.open) { o.player.lock(); void this.audio.resume(); } });
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.onResize);
@@ -176,13 +177,13 @@ export class World {
     const ids = ['h-lukas', 'h-mei', 'h-kofi', 'h-sofia', 'h-amani', 'h-hiro', 'h-lena', 'h-tayo', 'h-ruth', 'h-kenji'];
     let n = 0;
     const freeOf = (x: number, z: number) => Object.values(SPOTS).every((s) => Math.hypot(s.x - x, s.z - z) > 6);
-    const add = async (x: number, z: number, face: number, sit: boolean) => {
+    const add = async (x: number, z: number, face: number, sit: boolean, seat = -0.36) => {
       const id = ids[n++ % ids.length]!;
       const model = await loader.load(id).catch(() => null);
       if (!model) return;
       const p = new Person(id, model);
       p.place(x, z, face);
-      if (sit) { p.pose = 'sit'; p.seatY = -0.36 * p.def.scale; }
+      if (sit) { p.pose = 'sit'; p.seatY = seat * p.def.scale; }
       p.phase = Math.random() * 10;
       this.o.gfx.scene.add(p.root);
       this.extras.push(p);
@@ -194,6 +195,13 @@ export class World {
       const a = (k * 2.3) % (Math.PI * 2);
       const x = t.x + Math.sin(a) * 2.15, z = t.z + Math.cos(a) * 2.15;
       if (freeOf(x, z)) await add(x, z, a, true);
+    }
+    // Leute auf den Bänken der Market Street (jede zweite Bank, ein oder zwei Personen)
+    for (let i = 0; i < BENCHES.length; i += 2) {
+      const b = BENCHES[i]!;
+      const fx = Math.cos(b.face), fz = -Math.sin(b.face); // entlang der Bank
+      await add(b.x - fx * 0.5 + Math.sin(b.face) * 0.05, b.z - fz * 0.5 + Math.cos(b.face) * 0.05, b.face, true, -0.45);
+      if (i % 4 === 0) await add(b.x + fx * 0.6 + Math.sin(b.face) * 0.05, b.z + fz * 0.6 + Math.cos(b.face) * 0.05, b.face, true, -0.45);
     }
     // Gäste an den Café-Tischen (gleiche Lage wie in buildings.ts)
     for (const b of BUILDINGS.filter((bb) => bb.kind === 'cafe')) {
