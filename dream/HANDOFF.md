@@ -4,12 +4,13 @@ Du arbeitest lokal auf dem PC des Nutzers (Windows, NVIDIA RTX 5070) im Repo `Do
 Bisher lief die Arbeit in einer Cloud-Sitzung ohne Grafikkarte, dort war jedes Testbild extrem langsam. Hier kannst du die Welt in Echtzeit im echten Browser testen.
 **Antworte und dokumentiere auf Deutsch.** Alles, was in der Welt zu sehen oder zu hören ist, bleibt **Englisch**.
 
-## 0. Stand 30.11.2026 (lokale Sitzung mit RTX 5070)
+## 0. Stand 03.12.2026 (lokale Sitzung mit RTX 5070)
 
 - **Stadt neu nach Zielbild:** Architektur-Baukasten `src/world/arch.ts` (Glas-Shader, Terrassen mit Lichtbändern und Ranken, Türme in 4 Stilen, Silberglas), dichte Stadt + äußerer Ring + Skyline, Allee mit Pflanzringen und Wasserbecken, Brunnen, Flugautos aus Blender (`vehicles-v3.glb`), warmes Licht, Wolken.
 - **Rahmen:** Welt ~80 % hoch, EVOLSIOR-Leisten oben/unten (`ui/overlay.ts`). Einschlafen mit Nachthimmel-Ladebildschirm (`ui/sleep.ts`).
 - **Menschen:** moderne MPFB-Figuren (CC0) über `blender/people_mpfb.py` – Statisten `h-…`, Hauptfiguren `m-…` aus `cast.ts`; Gesichtsformen; Rocketbox nur noch für Kinder/Berufskleidung/Helm/Kopftuch.
 - **Ansprechbare Figuren** tragen ein weißes Dreieck über dem Kopf (`director.ts` `updateMarks`).
+- **Begehbare Läden (03.12.2026):** `src/world/interiors.ts` baut echte Innenräume für FreshDay (Supermarkt), Bloom & Co., Crumb (Bäckerei), Toolhouse, Sunday Café, Trattoria Sole und Bean Lab: Glasfront mit Schiebetür, Fliesen/Dielen, Einrichtung je Art, Kollision (`Player.obstacles`), ebener Boden (`floorHook` in `people.ts`). Welche Gebäude: `ROOMS` in `layout.ts` (`Building.open`). `src/world/shoppers.ts` belebt sie: Personal mit Abläufen (`Person.chores`, Haltungen `work`/`reach` in `rig.ts`), Kundschaft, Gäste (Handys zeigen Stella). Szenarien 51–56 spielen in den Läden (Orte per `inRoom()` in `layout.ts`; Sitz-Szenarien bekommen Tisch und Stühle über `SEAT_SPOTS`). Neue Besetzung nutzt MPFB-Statistenmodelle; Stimmen für 51–56 fehlen noch (`tools/voices.mjs --only <id>`).
 - **Leistung:** CPU-/Draw-Call-begrenzt; Details und Messwerte im Vault `Abläufe/Traumwelt.md`.
 - Offline starten: `python scripts/traumwelt-offline.py` (bzw. `Documents/Stella/Traumwelt starten.bat`), statt `wrangler dev`.
 - Testen ohne Ton: `?mute`. Schnellstart: `(await import((await (await fetch('/assets/dream/manifest.json')).json()).js)).enter({district:'park', fast:true})`.
@@ -21,7 +22,7 @@ Auf `evolsior.com/stella` und `/stella-students` gibt es die Sektion **Dream** (
 1. Die Seite wird unscharf und weiß („drifting off…“), im Hintergrund lädt die Welt.
 2. Aufwachen: Augenlider öffnen sich, das Bild ist verschwommen. Dann erscheinen Schriftzüge Buchstabe für Buchstabe: „Welcome to 2126“ → „Walk up to people to find out what Stella can do“ → „Enjoy your dream / by EVOLSIOR“, dazu eine riesige Sternschnuppe. Danach wird das Bild klar.
 3. First Person im Schlafanzug durch eine Solarpunk-Stadt im Jahr 2126: Park mit See, Market Street, Skyport, Garden Homes, Parkside School, Campus.
-4. **50 Szenarien** (36 Stella, 14 Stella for Students) zeigen, was Stella kann. Man sieht eine Person an, dann spricht und denkt sie in Blasen, Wort für Wort. Sie tippt am Handy (aus der Nähe lesbar), Stella antwortet mit Sternschnuppe hinter der Person.
+4. **56 Szenarien** (41 Stella, 15 Stella for Students) zeigen, was Stella kann. Man sieht eine Person an, dann spricht und denkt sie in Blasen, Wort für Wort. Sie tippt am Handy (aus der Nähe lesbar), Stella antwortet mit Sternschnuppe hinter der Person.
 5. **Eigenes Handy (Taste P):** Zwischen anderen Apps findet man Stella und Stella for Students. Darin läuft die **echte Web-App als Gast** (`?guest=1`). **„Get Stella“** weckt einen auf und führt zurück zur Website (`#plans`).
 6. **Nur Desktop.** Keine Gamification (keine Punkte, Quests oder Zähler).
 
