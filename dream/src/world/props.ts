@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { SPOTS, PATHS, surfaceAt } from './layout';
+import { SPOTS, PATHS, SEAT_SPOTS, surfaceAt } from './layout';
+import { floorHook } from '../people/people';
 import { SCENARIOS } from '../../scenarios/scenarios';
 import { ground } from './terrain';
 import { flattenStatic } from './merge';
@@ -15,13 +16,13 @@ export function createProps(base: string): THREE.Group {
     const put = (name: string, x: number, z: number, rot: number, dy = 0) => {
       const src = get(name); if (!src) return;
       const o = src.clone(true);
-      o.position.set(x, ground(x, z) + dy, z); o.rotation.y = rot;
+      o.position.set(x, (floorHook.fn?.(x, z) ?? ground(x, z)) + dy, z); o.rotation.y = rot;
       o.traverse((m) => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.receiveShadow = true; } });
       group.add(o);
     };
     // Bänke an allen Sitz-Szenarien (Bank hinter den Figuren)
     const seated = new Set<string>();
-    for (const s of SCENARIOS) if (s.pose === 'sit' && !seated.has(s.spot) && !/cabin/.test(s.spot)) {
+    for (const s of SCENARIOS) if (s.pose === 'sit' && !seated.has(s.spot) && !/cabin/.test(s.spot) && !SEAT_SPOTS.includes(s.spot) && s.spot !== 'freshday-aisle') { // in Läden: Stühle aus interiors.ts
       seated.add(s.spot);
       const sp = SPOTS[s.spot]!;
       if (s.spot.includes('picnic')) { put('blanket_root', sp.x, sp.z, sp.face); continue; }

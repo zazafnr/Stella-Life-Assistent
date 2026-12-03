@@ -19,6 +19,8 @@ export class Player {
   private keys = new Set<string>();
   private bob = 0;
   dynamic: Collider[] = [];
+  /** Innenräume: gedrehte Rechtecke (Wände, Theken, Regale), nur geprüft, wenn man in der Nähe ist */
+  obstacles: { x: number; z: number; r: number; boxes: { x: number; z: number; rot: number; w: number; d: number }[] }[] = [];
   /** wird gesetzt, solange das Handy offen ist – dann keine Bewegung */
   frozen = false;
   /** wird gemeldet, wenn man gegen eine Grenze läuft (z. B. ins Wasser) */
@@ -128,7 +130,7 @@ export class Player {
     const R = 0.38;
     p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x));
     p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ, p.z));
-    for (const b of BUILDINGS) {
+    const push = (b: { x: number; z: number; rot: number; w: number; d: number }) => {
       const dx = p.x - b.x, dz = p.z - b.z;
       const lx = rotX(dx, dz, -b.rot), lz = rotZ(dx, dz, -b.rot);
       const hw = b.w / 2 + R, hd = b.d / 2 + R;
@@ -140,7 +142,9 @@ export class Player {
         p.x = b.x + rotX(nx, nz, b.rot);
         p.z = b.z + rotZ(nx, nz, b.rot);
       }
-    }
+    };
+    for (const b of BUILDINGS) if (!b.open) push(b);
+    for (const o of this.obstacles) if (Math.abs(p.x - o.x) < o.r && Math.abs(p.z - o.z) < o.r) for (const b of o.boxes) push(b);
     for (const c of this.dynamic) {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + R;
       if (d < m && d > 1e-4) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; }

@@ -10,7 +10,9 @@ import type { Trees } from './trees';
 import { Audio, type Zone } from '../engine/audio';
 import { ShootingStars } from '../fx/star';
 import { Director } from '../scenes/director';
-import { PeopleLoader, Person } from '../people/people';
+import { PeopleLoader, Person, floorHook } from '../people/people';
+import { createInteriors, type Interiors } from './interiors';
+import { populateRooms } from './shoppers';
 import { Phone } from '../ui/phone';
 import { installBubbleCss } from '../ui/bubbles';
 import { LAKE, PATHS, PLAZAS, SPOTS, BUILDINGS } from './layout';
@@ -40,6 +42,7 @@ export class World {
   birds: Birds;
   body: PlayerBody | null = null;
   lake: Lake;
+  interiors: Interiors;
   private noteUntil = 0;
   private noteTimer = 0;
   onGetStella: () => void = () => void this.o.exit('get-stella');
@@ -70,7 +73,14 @@ export class World {
     const js = new THREE.Vector2(LAKE.x + Math.cos(JETTY_ANGLE) * LAKE.rx * 1.08, LAKE.z + Math.sin(JETTY_ANGLE) * LAKE.rz * 1.08);
     const je = new THREE.Vector2(LAKE.x + Math.cos(JETTY_ANGLE) * LAKE.rx * 0.78, LAKE.z + Math.sin(JETTY_ANGLE) * LAKE.rz * 0.78);
     const jd = je.clone().sub(js); const jl = jd.length(); jd.normalize();
+    // begehbare Läden: ebener Boden, Wände/Theken/Regale als Hindernisse, Schiebetüren
+    this.interiors = createInteriors();
+    gfx.scene.add(this.interiors.group);
+    floorHook.fn = (x, z) => this.interiors.floorAt(x, z);
+    o.player.obstacles = this.interiors.rooms.map((r) => ({ x: r.b.x, z: r.b.z, r: Math.hypot(r.b.w, r.b.d) / 2 + 2, boxes: r.solids }));
     o.player.walkable = (x, z) => {
+      const fl = this.interiors.floorAt(x, z);
+      if (fl !== null) return fl;
       const rx = x - js.x, rz = z - js.y;
       const along = rx * jd.x + rz * jd.y, side = Math.abs(rx * -jd.y + rz * jd.x);
       return along > 0.3 && along < jl - 0.2 && side < 0.95 ? WATER_LEVEL + 0.48 : null;
@@ -224,6 +234,8 @@ export class World {
         await add(x - Math.sin(f) * 0.6, z - Math.cos(f) * 0.6, f, false);
       }
     }
+    // Personal, Kundschaft und Gäste in den Läden und Restaurants
+    this.extras.push(...await populateRooms(this.interiors.rooms, loader, this.o.gfx.scene, [...this.director.persons.values()]));
     // Enten auf dem See, Hunde bei Spaziergängern
     for (const [id, n] of [['x-duck1', 3], ['x-duck2', 3], ['x-goose', 2]] as const) {
       for (let k = 0; k < n; k++) {
@@ -287,11 +299,11 @@ export class World {
       const d = p.distToPlayer;
       // nah jedes Bild, mittel jedes 2., fern jedes 4. Bild animieren (Logik ist der Engpass, nicht die Grafikkarte)
       const every = d < 18 ? 1 : d < 45 ? 2 : 4;
-      const detail = d < 90 && (k++ + this.frameNo) % every === 0 ? 1 : 0;
+      const detail = d < Math.min(90, p.far) && (k++ + this.frameNo) % every === 0 ? 1 : 0; // unsichtbare nicht animieren
       p.update(dt, cam, detail ? every : 0); // Bewegung immer mit echter Zeit, Animation mit zusammengefasster
       // weit weg unsichtbar (in der dichten Stadt ohnehin verdeckt), Schatten nur nah: Figuren sind der teuerste Teil des Bildes
-      p.root.visible = d < 85;
-      const shadow = d < 30;
+      p.root.visible = d < p.far;
+      const shadow = d < 30 && p.far > 50; // in Läden: ohnehin im Schatten des Gebäudes
       if (p.root.userData.shadow !== shadow) { p.root.userData.shadow = shadow; p.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = shadow && !o.userData.face; }); }
       const face = d < 20; // Augen, Brauen, Wimpern sieht man aus der Ferne nicht
       if (p.root.userData.faceOn !== face) { p.root.userData.faceOn = face; p.root.traverse((o) => { if (o.userData.face) o.visible = face; }); }
@@ -316,6 +328,7 @@ export class World {
     this.o.ov.cross.classList.toggle('on', !!this.director.focus);
     this.stars.update(dt);
     this.lake.update(this.t);
+    this.interiors.update(cam, dt);
     this.traffic.update(dt, cam);
     this.birds.update(dt, cam);
     this.audio.near.copy(cam);

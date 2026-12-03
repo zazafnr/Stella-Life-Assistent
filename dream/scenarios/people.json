@@ -87,5 +87,13 @@
   "h-lena": {"base": "h-lena-v4", "skin": null, "scale": 1.0, "build": "average"},
   "h-tayo": {"base": "h-tayo-v4", "skin": null, "scale": 1.0, "build": "average"},
   "h-sofia": {"base": "h-sofia-v4", "skin": null, "scale": 1.0, "build": "average"},
-  "h-hiro": {"base": "h-hiro-v4", "skin": null, "scale": 1.0, "build": "average"}
+  "h-hiro": {"base": "h-hiro-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "nadia": {"base": "h-ruth-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "bea": {"base": "h-amani-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "sami": {"base": "h-hiro-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "rafa": {"base": "h-kenji-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "theo": {"base": "h-lukas-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "odile": {"base": "h-sofia-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "ali": {"base": "h-tayo-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "ruby": {"base": "h-mei-v4", "skin": null, "scale": 1.0, "build": "average"}
 }

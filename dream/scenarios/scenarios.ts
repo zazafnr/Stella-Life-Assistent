@@ -1,4 +1,4 @@
-// Die 50 Szenarien der Traumwelt. Jede Zeile wird vorab vertont (tools/voices.mjs) und Wort für Wort eingeblendet.
+// Die 56 Szenarien der Traumwelt. Jede Zeile wird vorab vertont (tools/voices.mjs) und Wort für Wort eingeblendet.
 // say = laut gesprochen · think = Gedanke (Gedankenblase, leise Innenstimme) · type = tippt ins Handy (Bildschirm, Tippgeräusch)
 // stella = Stellas Antwort (immer dieselbe Stimme, Sternschnuppe, Stella-Blase) · act = Handlung ohne Text.
 
@@ -394,4 +394,55 @@ export const SCENARIOS: Scenario[] = [
     { stella: 'Your Spanish homework and the biology test. You’ve already studied twice for it.', to: 'mia', card: 'Tomorrow · Spanish HW · Biology test' },
     { think: 'Twice. Okay. I’ve got this.', who: 'mia' },
   ], { after: 'maths-test' }),
+
+  // ───────────────── in den Läden und Restaurants (begehbar, interiors.ts) ─────────────────
+  S(51, 'which-bread', 'life', 'market', 'bakery-counter', 'shop', 'Remembers what people asked for', ['nadia'], [
+    { think: 'Sourdough or rye… which one did Leo want?', who: 'nadia' },
+    { act: 'phone-out', who: 'nadia' },
+    { type: 'which bread did Leo ask for?', who: 'nadia' },
+    { stella: 'Rye with seeds, he wrote on Tuesday. And you planned four croissants for Saturday’s brunch.', to: 'nadia', card: 'Brunch · rye with seeds · 4 croissants' },
+    { say: 'One rye with seeds and four croissants, please.', who: 'nadia' },
+  ]),
+
+  S(52, 'split-bill', 'life', 'market', 'trattoria-table', 'cafe', 'Quick maths + reminder', ['bea', 'sami'], [
+    { say: 'That was so good. What do I owe you?', who: 'sami' },
+    { act: 'phone-out', who: 'bea' },
+    { type: 'split 64 euros between two and remind me to check with Sami on Monday', who: 'bea' },
+    { stella: 'That’s 32 euros each. I’ll remind you on Monday at nine to check with Sami.', to: 'bea', card: 'Mon 09:00 · Sami · 32 €' },
+    { say: 'Sending it right now. No reminder needed.', who: 'sami' },
+    { act: 'laugh', who: 'bea' },
+  ], { pose: 'sit' }),
+
+  S(53, 'oat-milk', 'life', 'market', 'cafe-counter', 'cafe', 'Lists + memory at work', ['rafa'], [
+    { think: 'Oat milk is running low again.', who: 'rafa' },
+    { act: 'phone-out', who: 'rafa' },
+    { type: 'add 12 oat milk to Monday’s order', who: 'rafa' },
+    { stella: 'Added to Monday’s order. You also wanted to ask the supplier about compostable lids.', to: 'rafa', card: 'Monday order · 12 oat milk · lids?' },
+    { say: 'Right, the lids. Thanks.', who: 'rafa' },
+  ]),
+
+  S(54, 'dripping-tap', 'life', 'market', 'toolhouse-aisle', 'shop', 'Remembers photos + answers questions', ['theo'], [
+    { think: 'Washers, washers… which size again?', who: 'theo' },
+    { act: 'phone-out', who: 'theo' },
+    { type: 'what do I need for the dripping kitchen tap?', who: 'theo' },
+    { stella: 'From the photo you took on Sunday: a three-eighths inch washer and some plumber’s tape. Both are on the shelf in front of you.', to: 'theo', card: 'Kitchen tap · 3/8" washer · tape' },
+    { say: 'Oh. They really are.', who: 'theo' },
+  ]),
+
+  S(55, 'tulip-friday', 'life', 'market', 'florist-counter', 'shop', 'Recurring reminders by voice', ['odile'], [
+    { think: 'Mrs Okafor wants white tulips every Friday. I will forget that.', who: 'odile' },
+    { act: 'voice-note', who: 'odile' },
+    { say: 'Stella, remind me every Friday morning to put white tulips aside for Mrs Okafor.', who: 'odile' },
+    { stella: 'Done. Every Friday at eight: white tulips for Mrs Okafor.', to: 'odile', card: 'Every Fri 08:00 · Tulips · Mrs Okafor' },
+  ]),
+
+  S(56, 'group-presentation', 'students', 'campus', 'beanlab-table', 'cafe', 'Deadlines + practice time in the calendar', ['ali', 'ruby'], [
+    { say: 'When is our biology presentation again?', who: 'ruby' },
+    { act: 'phone-out', who: 'ali' },
+    { type: 'when is the biology presentation?', who: 'ali' },
+    { stella: 'Thursday at two. Ruby has the introduction, you have the results. Shall I block tomorrow evening to practise?', to: 'ali', card: 'Thu 14:00 · Biology presentation' },
+    { type: 'yes please', who: 'ali' },
+    { stella: 'Blocked: Wednesday, six to seven, practise the presentation.', to: 'ali', card: 'Wed 18:00–19:00 · Practise' },
+    { say: 'Okay. Now I’m nervous.', who: 'ruby' },
+  ], { pose: 'sit' }),
 ];

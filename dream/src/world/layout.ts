@@ -39,7 +39,11 @@ export const PLAZAS: { x: number; z: number; rx: number; rz: number; kind: Path[
 ];
 
 export type BuildingKind = 'tower' | 'house' | 'shop' | 'cafe' | 'school' | 'library' | 'hall' | 'station' | 'workshop' | 'kiosk' | 'office';
-export interface Building { id: string; kind: BuildingKind; x: number; z: number; rot: number; w: number; d: number; h: number; sign?: string; color?: string; /** Turmstil (arch.ts) */ style?: 0 | 1 | 2 | 3; }
+export interface Building { id: string; kind: BuildingKind; x: number; z: number; rot: number; w: number; d: number; h: number; sign?: string; color?: string; /** Turmstil (arch.ts) */ style?: 0 | 1 | 2 | 3; /** Erdgeschoss begehbar (interiors.ts) */ open?: RoomKind; }
+
+/** begehbare Läden und Restaurants: Gebäude-id → Einrichtung (interiors.ts) */
+export type RoomKind = 'grocery' | 'florist' | 'bakery' | 'hardware' | 'cafe' | 'trattoria';
+const ROOMS: Record<string, RoomKind> = { freshday: 'grocery', florist: 'florist', bakery: 'bakery', hardware: 'hardware', cafe: 'cafe', trattoria: 'trattoria', 'campus-cafe': 'cafe' };
 
 export const BUILDINGS: Building[] = [
   // Market Street Nordseite (Fronten nach +z)
@@ -75,6 +79,8 @@ export const BUILDINGS: Building[] = [
   { id: 'kiosk', kind: 'kiosk', x: -120, z: 40, rot: Math.PI / 2, w: 6, d: 6, h: 4, sign: 'Lake Kiosk' },
 ];
 
+for (const b of BUILDINGS) if (ROOMS[b.id]) b.open = ROOMS[b.id];
+
 /** Bahn des Sky-Busses (Ellipse in 55 m Höhe, siehe traffic.ts) */
 export const BUS_PATH: V2[] = ellipse(60, 20, 220, 140, 64);
 
@@ -98,9 +104,15 @@ export const AIR_LANES: { pts: [number, number, number][]; n: number; speed: num
 
 // Szenario-Plätze. face: Blickrichtung (rad um y), 0 = Blick nach +z.
 const s = (x: number, z: number, face = 0): Spot => ({ x, z, face });
+/** Platz in einem begehbaren Laden, in dessen eigenen Koordinaten (x quer, z nach vorn zur Tür, face 0 = Blick zur Tür) */
+function inRoom(id: string, lx: number, lz: number, face: number): Spot {
+  const b = BUILDINGS.find((bb) => bb.id === id)!;
+  const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+  return { x: b.x + lx * c + lz * sn, z: b.z - lx * sn + lz * c, face: face + b.rot };
+}
 export const SPOTS: Record<string, Spot> = {
   'market-corner': s(-70, -34, Math.PI / 2),
-  'freshday-aisle': s(-55, -50, Math.PI),
+  'freshday-aisle': inRoom('freshday', 2.3, 0.2, -Math.PI / 2),   // im Laden, Gang neben der Obstinsel
   'florist-front': s(-27, -49, 0.2),
   'bench-oak': s(-140, 15, 0.6),
   'skybus-stop': s(118, -36, Math.PI),
@@ -145,7 +157,16 @@ export const SPOTS: Record<string, Spot> = {
   'skybus-cabin-2': s(146, -34, 0),
   workshop: s(228, 128, Math.PI / 2),
   'school-entrance': s(40, 128, Math.PI),
+  // in den Läden und Restaurants (interiors.ts baut Tische/Stühle für Sitz-Szenarien passend dazu)
+  'bakery-counter': inRoom('bakery', 0.5, -0.35, Math.PI),
+  'trattoria-table': inRoom('trattoria', 3.5, 2.1, -Math.PI / 2),
+  'cafe-counter': inRoom('cafe', -1.0, -4.1, 0),
+  'toolhouse-aisle': inRoom('hardware', 0, -1.2, Math.PI / 2),
+  'florist-counter': inRoom('florist', 0.3, -3.95, 0),
+  'beanlab-table': inRoom('campus-cafe', 2.9, 1.0, -Math.PI / 2),
 };
+/** Sitz-Szenarien in Innenräumen: Tisch vor dem Platz, Stühle unter den Figuren (gleiche Aufstellung wie director.ts arrange) */
+export const SEAT_SPOTS = ['trattoria-table', 'beanlab-table'];
 
 export const STARTS = {
   park: { x: -150, z: -2, yaw: Math.PI * 0.85 },   // Wiese am Park, Blick über den See

@@ -10,6 +10,13 @@ import { ground } from '../world/terrain';
 export interface PersonDef { base: string; skin: number | null; scale: number; build: string; }
 const DEFS = PEOPLE as unknown as Record<string, PersonDef>;
 
+/** Böden über dem Gelände (Innenräume, interiors.ts): Höhe oder null */
+export const floorHook: { fn: ((x: number, z: number) => number | null) | null } = { fn: null };
+const floorAt = (x: number, z: number) => floorHook.fn?.(x, z) ?? ground(x, z);
+
+/** Ablauf einer Figur: hingehen, dann dur Sekunden in Haltung pose verweilen (dur 0 = nur Wegpunkt) */
+export interface Chore { x: number; z: number; dur: number; face?: number; pose?: Pose; look?: THREE.Vector3; phone?: boolean; }
+
 export function fileFor(id: string): string {
   const d = DEFS[id];
   if (!d) throw new Error(`unbekannte Figur ${id}`);
@@ -146,6 +153,11 @@ export class Person {
   distToPlayer = 999;
   def: PersonDef;
   seatY = 0;
+  /** ab dieser Entfernung unsichtbar (Innenräume: früher) */
+  far = 85;
+  chores: Chore[] | null = null;
+  choreI = 0;
+  private choreT = 0;
 
   constructor(public id: string, model: THREE.Group) {
     this.def = DEFS[id]!;
@@ -194,14 +206,48 @@ export class Person {
   }
 
   place(x: number, z: number, face: number) {
-    this.root.position.set(x, ground(x, z), z);
+    this.root.position.set(x, floorAt(x, z), z);
     this.facing = face;
     this.root.rotation.y = face;
   }
 
+  /** Abläufe (Läden, Restaurants): zum nächsten Punkt gehen, dort verweilen, weiter */
+  private doChores(dt: number) {
+    const list = this.chores!;
+    const c = list[this.choreI]!;
+    const turn = (want: number, k: number) => { let da = want - this.facing; da = Math.atan2(Math.sin(da), Math.cos(da)); this.facing += da * Math.min(1, dt * k); };
+    if (this.choreT > 0) {
+      this.choreT -= dt;
+      this.speed = Math.max(0, this.speed - dt * 6);
+      if (c.face !== undefined) turn(c.face, 2.5);
+      this.pose = c.pose ?? 'stand';
+      if (this.choreT <= 0) {
+        this.rig.look = null;
+        if (c.phone) this.setPhone(false);
+        this.choreI = (this.choreI + 1) % list.length;
+      }
+      return;
+    }
+    const dx = c.x - this.root.position.x, dz = c.z - this.root.position.z, d = Math.hypot(dx, dz);
+    if (d < (c.dur > 0 ? 0.18 : 0.45)) {
+      if (c.dur > 0) {
+        this.choreT = c.dur * (0.7 + Math.random() * 0.6);
+        this.speed = 0;
+        this.rig.look = c.look ?? null;
+        if (c.phone) this.setPhone(true);
+      } else this.choreI = (this.choreI + 1) % list.length;
+      return;
+    }
+    turn(Math.atan2(dx, dz), 4);
+    const want = c.dur > 0 ? this.walkSpeed * Math.min(1, d / 0.9 + 0.25) : this.walkSpeed;
+    this.speed += (want - this.speed) * Math.min(1, dt * 3);
+    this.pose = 'walk';
+  }
+
   update(dt: number, cam: THREE.Vector3, detail: number) {
+    if (this.chores && !this.busy) this.doChores(dt);
     // Laufen entlang der Route
-    if (this.route && !this.busy) {
+    else if (this.route && !this.busy) {
       const target = this.route[this.routeI]!;
       const dx = target.x - this.root.position.x, dz = target.z - this.root.position.z;
       const d = Math.hypot(dx, dz);
@@ -212,15 +258,16 @@ export class Person {
         this.facing += da * Math.min(1, dt * 3);
         this.speed += (this.walkSpeed - this.speed) * Math.min(1, dt * 2);
       }
-    } else this.speed += (0 - this.speed) * Math.min(1, dt * 4);
+    } else if (!this.chores || this.busy) this.speed += (0 - this.speed) * Math.min(1, dt * 4);
     if (this.speed > 0.02) {
       this.root.position.x += Math.sin(this.facing) * this.speed * dt;
       this.root.position.z += Math.cos(this.facing) * this.speed * dt;
-      if (this.pose === 'stand') this.pose = 'walk';
-    } else if (this.pose === 'walk' && !this.route) this.pose = 'stand';
+      if (this.pose === 'stand' && !this.chores) this.pose = 'walk';
+    } else if (this.pose === 'walk' && !this.route && !this.chores) this.pose = 'stand';
+    if (this.chores && this.busy && this.pose === 'walk') this.pose = 'stand';
     if (this.route && this.busy && this.pose === 'walk') this.pose = 'stand';
     if (this.route && !this.busy) this.pose = this.pose === 'jog' ? 'jog' : 'walk';
-    const gy = ground(this.root.position.x, this.root.position.z) + this.seatY;
+    const gy = floorAt(this.root.position.x, this.root.position.z) + this.seatY;
     this.root.position.y += (gy - this.root.position.y) * Math.min(1, dt * 10);
     this.root.rotation.y = this.facing;
     this.phase += dt * (this.speed / (this.pose === 'jog' ? 1.1 : 0.7)) * Math.PI;

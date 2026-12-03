@@ -101,7 +101,7 @@ export function createBuildings(): THREE.Group {
         break;
       }
       case 'shop': case 'cafe': {
-        terrace(parts, { w: b.w, d: b.d, h: Math.max(b.h * 2.2, 15), fh: 3.8, round: Math.min(b.w, b.d) * 0.3, setback: 1.1, greenery: 0.75, shopFront: true }, rnd);
+        terrace(parts, { w: b.w, d: b.d, h: Math.max(b.h * 2.2, 15), fh: 3.8, round: Math.min(b.w, b.d) * 0.3, setback: 1.1, greenery: 0.75, shopFront: true, open: !!b.open }, rnd);
         if (b.kind === 'cafe') {
           for (let i = 0; i < 3; i++) {
             const x = -b.w / 2 + 2.5 + i * ((b.w - 5) / 2), z = b.d / 2 + 5.5;

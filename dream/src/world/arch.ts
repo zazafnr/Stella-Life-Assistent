@@ -239,7 +239,7 @@ export function vines(parts: Parts, pts: [number, number, number, number][], y: 
   }
 }
 
-export interface TerraceOpts { w: number; d: number; h: number; fh?: number; round?: number; setback?: number; greenery?: number; shopFront?: boolean; roofTrees?: boolean; light?: 'warm' | 'cool'; detail?: 1 | 0; }
+export interface TerraceOpts { w: number; d: number; h: number; fh?: number; round?: number; setback?: number; greenery?: number; shopFront?: boolean; roofTrees?: boolean; light?: 'warm' | 'cool'; detail?: 1 | 0; /** Erdgeschoss ohne Glaskern (echter Innenraum, interiors.ts) */ open?: boolean; }
 
 /**
  * Terrassenbau wie im Zielbild: gestapelte, abgerundete Geschosse mit dicker weißer Kante, Lichtband darunter,
@@ -257,7 +257,7 @@ export function terrace(parts: Parts, o: TerraceOpts, rnd: () => number): { top:
     const inset = f === 0 && o.shopFront ? 0.9 : 1.6;
     const core = slab(w - inset * 2, d - inset * 2, fh - 0.55, Math.max(0.3, R - inset), y, 0.02, 10);
     core.translate(0, 0, cz);
-    (f === 0 && o.shopFront ? parts.shop : parts.glass).push(core);
+    if (!(f === 0 && o.open)) (f === 0 && o.shopFront ? parts.shop : parts.glass).push(core);
     const plate = slab(w, d, 0.6, R, y + fh - 0.6, 0.24, 10); plate.translate(0, 0, cz); parts.white.push(plate);
     const strip = ring(w - 0.24, d - 0.24, Math.max(0.2, R - 0.12), 0.14, 0.06, y + fh - 0.66, 10); strip.translate(0, 0, cz); parts[o.light ?? 'warm'].push(strip);
     if (o.detail === 0) continue;
