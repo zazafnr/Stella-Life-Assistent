@@ -6,7 +6,9 @@ import { Lids, tween, wait, ease, blurPage } from '../ui/transitions';
 import type { Player } from '../engine/player';
 import type { SkyRig } from './sky';
 import type { Grass } from './grass';
+import type { Flowers } from './flowers';
 import type { Trees } from './trees';
+import { type Streets, STREET_INFO, sidewalk, scooterLoop, scooterKit } from './streets';
 import { Audio, type Zone } from '../engine/audio';
 import { ShootingStars } from '../fx/star';
 import { Director } from '../scenes/director';
@@ -26,7 +28,7 @@ import { createLake, JETTY_ANGLE, type Lake } from './lake';
 import { WATER_LEVEL } from './layout';
 
 export interface WorldOptions {
-  gfx: Gfx; ov: Overlay; lids: Lids; player: Player; sky: SkyRig; grass: Grass; trees: Trees; base: string; district: 'park' | 'school';
+  gfx: Gfx; ov: Overlay; lids: Lids; player: Player; sky: SkyRig; grass: Grass; flowers: Flowers; trees: Trees; streets: Streets; base: string; district: 'park' | 'school';
   exit: (reason: 'get-stella' | 'back') => Promise<void>;
 }
 
@@ -142,18 +144,21 @@ export class World {
     // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
     // Statisten: moderne MPFB-Figuren (blender/people_mpfb.py) plus Berufskleidung/Kinder/Hundehalter aus Rocketbox
     const walkers = ['h-amani', 'h-lukas', 'h-kenji', 'h-mei', 'h-kofi', 'h-ruth', 'h-lena', 'h-tayo', 'h-sofia', 'h-hiro', 'x-walker', 'x-walker3', 'x-runner', 'x-doctor', 'x-girl', 'x-boy', 'x-chef', 'x-gardener'];
-    // Market Street (PATHS[1]) bekommt eigene Spaziergänger links/rechts vom Wasserbecken (unten)
-    const routes = PATHS.filter((_, i) => i !== 1).map((p) => p.pts);
+    // Fußwege (ohne Market Street, die hat eigene Spaziergänger unten) und die Gehsteige der Straßen
+    const routes: { pts: [number, number][]; street: boolean }[] = [
+      ...PATHS.filter((p) => p.kind !== 'street' && p.w < 20).map((p) => ({ pts: p.pts, street: false })),
+      ...STREET_INFO.flatMap((info) => [1, -1].map((side) => ({ pts: sidewalk(info, side), street: true }))),
+    ];
     let i = 0;
-    // belebt wie im Zielbild: jede Figur dreimal auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)
+    // belebt wie im Zielbild: jede Figur mehrmals auf verschiedenen Wegen, versetzt (Klone teilen Geometrie und Texturen)
     for (let copy = 0; copy < 2; copy++) for (const id of walkers) {
       if (copy > 0 && !id.startsWith('h-')) continue;
       const model = await loader.load(id).catch(() => null);
       if (!model) continue;
       const p = new Person(id, model);
       const r = routes[(i * 5 + copy) % routes.length]!;
-      const off = (i % 2 ? 1 : -1) * (0.8 + ((i * 7) % 5) * 0.6);
-      const pts = r.map(([x, z]) => new THREE.Vector3(x + off, 0, z + off * 0.5));
+      const off = r.street ? (i % 2 ? 0.45 : -0.45) : (i % 2 ? 1 : -1) * (0.8 + ((i * 7) % 5) * 0.6);
+      const pts = r.pts.map(([x, z]) => new THREE.Vector3(x + off, 0, z + off * 0.5));
       const back = [...pts].reverse();
       p.route = i % 2 ? [...pts, ...back] : [...back, ...pts];
       p.routeI = Math.floor(Math.random() * p.route.length);
@@ -164,6 +169,34 @@ export class World {
       this.o.gfx.scene.add(p.root);
       this.extras.push(p);
       i++;
+    }
+    // E-Scooter auf den Scooter-Spuren der Alleen
+    {
+      const ids = ['h-tayo', 'h-mei', 'h-lukas', 'h-amani', 'h-kofi'];
+      const blvds = STREET_INFO.filter((s) => s.st.kind === 'blvd');
+      const mats = { dark: new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.5, metalness: 0.4 }), metal: new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.3, metalness: 0.9 }), cool: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x8ae9ff, emissiveIntensity: 3.2 }), white: new THREE.MeshStandardMaterial({ color: 0xeeede9, roughness: 0.35 }) };
+      for (let k = 0; k < ids.length; k++) {
+        const info = blvds[k % blvds.length]!;
+        const model = await loader.load(ids[k]!).catch(() => null);
+        if (!model) continue;
+        const p = new Person(ids[k]!, model);
+        const loop = scooterLoop(info).map(([x, z]) => new THREE.Vector3(x, 0, z));
+        p.route = loop;
+        p.routeI = Math.floor(((k * 0.41 + 0.13) % 1) * loop.length);
+        const st = loop[p.routeI]!, nx = loop[(p.routeI + 1) % loop.length]!;
+        p.place(st.x, st.z, Math.atan2(nx.x - st.x, nx.z - st.z));
+        p.pose = 'ride'; p.walkSpeed = 4.2 + (k % 3) * 0.5; p.seatY = 0.13;
+        // Scooter unter die Füße (hängt an der Figur, Maßstab der Figur ausgleichen)
+        const kit = { white: [], metal: [], dark: [], wood: [], cool: [], warm: [], orange: [] } as Record<string, THREE.BufferGeometry[]>;
+        scooterKit(kit as never, new THREE.Matrix4().makeTranslation(0, -0.13, 0.05));
+        const sc = new THREE.Group();
+        for (const key of ['white', 'metal', 'dark', 'cool'] as const) for (const g of kit[key]!) { const m = new THREE.Mesh(g, mats[key]); m.castShadow = key !== 'cool'; sc.add(m); }
+        sc.scale.setScalar(1 / p.def.scale);
+        sc.rotation.y = -p.model.rotation.y * 0;
+        p.root.add(sc);
+        this.o.gfx.scene.add(p.root);
+        this.extras.push(p);
+      }
     }
     // belebte Market Street wie im Zielbild: beidseits des Beckens auf und ab
     {
@@ -290,6 +323,7 @@ export class World {
     const camDir = gfx.camera.getWorldDirection(new THREE.Vector3());
     sky.update(dt, cam);
     grass.update(this.t, cam);
+    this.o.flowers.update(this.t, cam);
     trees.update(this.t, cam);
     this.body?.update(dt, player);
     t0 = this.mark('pre', t0);
@@ -330,6 +364,7 @@ export class World {
     this.lake.update(this.t);
     this.interiors.update(cam, dt);
     this.traffic.update(dt, cam);
+    this.o.streets.update(dt, cam);
     this.birds.update(dt, cam);
     this.audio.near.copy(cam);
     this.audio.setZones(this.zones(cam), dt);

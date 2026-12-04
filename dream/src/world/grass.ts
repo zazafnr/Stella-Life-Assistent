@@ -7,7 +7,7 @@ import { fieldTextures } from './terrain';
 export interface Grass { mesh: THREE.Mesh; update(t: number, cam: THREE.Vector3): void; }
 
 export function createGrass(f: Fields, count: number, radius: number): Grass {
-  const { hTex, mTex, ext } = fieldTextures(f);
+  const { hTex, mTex, eTex, ext } = fieldTextures(f);
   // ein Halm: 4 Segmente, oben spitz
   const seg = 4, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let i = 0; i <= seg; i++) {
@@ -38,15 +38,15 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
 
   const uniforms = {
     uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSide: { value: side },
-    uH: { value: hTex }, uM: { value: mTex }, uExt: { value: ext },
+    uH: { value: hTex }, uM: { value: mTex }, uE: { value: eTex }, uExt: { value: ext },
   };
   const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0, envMapIntensity: 0.3 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aOff; uniform float uTime, uSide; uniform vec3 uCam; uniform sampler2D uH, uM; uniform vec4 uExt;
-        varying float vT; varying float vVar; varying float vShade;
+        attribute vec4 aOff; uniform float uTime, uSide; uniform vec3 uCam; uniform sampler2D uH, uM, uE; uniform vec4 uExt;
+        varying float vT; varying float vVar; varying float vShade; varying vec4 vEco; varying float vHue;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }`)
       .replace('#include <begin_vertex>', `
         // Instanz in das Fenster um die Kamera falten
@@ -60,35 +60,56 @@ export function createGrass(f: Fields, count: number, radius: number): Grass {
         float keep = step(aOff.z, dens * fade * 1.05);
         float h = texture2D(uH, muv).r;
         float rot = aOff.w * 6.2831;
-        // gepflegter Rasen 2126: kurz und gleichmäßig dicht
-        float tall = mix(0.075, 0.14, gh(floor(base*0.7))) * mix(0.8, 1.15, fract(aOff.w*7.31)) * keep;
-        vec3 transformed = vec3(position.x * keep, position.y * tall, 0.0); // ausgeblendete Halme ganz verschwinden lassen (sonst grüne Striche auf dem Pflaster)
+        vec4 eco = texture2D(uE, muv);
+        float r2 = fract(aOff.w * 7.31), r3 = fract(aOff.z * 13.7 + aOff.w * 3.1);
+        // Rasen kurz (gemäht, fleckig unterschiedlich), Wiese hoch und ungleichmäßig, Klee niedrig und dicht
+        float lawnH = mix(0.06, 0.13, gh(floor(base*0.7))) * mix(0.7, 1.3, r2);
+        float fieldH = mix(0.16, 0.44, r2 * r2) * mix(0.75, 1.15, gh(floor(base*0.3)));
+        float tall = mix(lawnH, fieldH, eco.r);
+        tall = mix(tall, tall * 0.6, eco.b * (1.0 - eco.r));
+        tall *= keep;
+        float wid = mix(mix(0.9, 1.6, r3), mix(0.7, 1.1, r3), eco.r);
+        vec3 transformed = vec3(position.x * keep * wid, position.y * tall, 0.0); // ausgeblendete Halme ganz verschwinden lassen (sonst grüne Striche auf dem Pflaster)
+        // Halme gebogen statt kerzengerade: zur Seite geneigt, nach oben stärker
+        float bend = mix(0.06, 0.4, r3 * r3) * mix(1.0, 0.7, eco.r);
+        transformed.z += position.y * position.y * tall * bend;
+        transformed.y *= 1.0 - 0.18 * bend * position.y;
         float c = cos(rot), s = sin(rot);
         transformed.xz = mat2(c, -s, s, c) * transformed.xz;
         // Wind: Böen über das Feld
         float gust = sin(base.x*0.08 + uTime*1.3) * 0.5 + sin(base.y*0.11 - uTime*0.9) * 0.5;
-        float sway = (0.12 + gust*0.12) * position.y*position.y;
-        transformed.x += sway * 0.8 + sin(uTime*2.1 + aOff.w*20.0) * 0.03 * position.y;
-        transformed.z += sway * 0.4;
+        // Wind proportional zur Halmhöhe: Spitze weicht um 15–40 % der Höhe aus (vorher feste 20 cm → Halme lagen flach)
+        float sway = (0.22 + gust*0.14) * position.y*position.y * tall;
+        float wdir = 0.6;
+        transformed.x += sway * cos(wdir) + sin(uTime*2.1 + aOff.w*20.0) * 0.06 * position.y * tall;
+        transformed.z += sway * sin(wdir);
         transformed += vec3(base.x, h, base.y);
-        vT = position.y; vVar = aOff.z; vShade = gh(floor(base*0.25));
+        vT = position.y; vVar = aOff.z; vShade = gh(floor(base*0.25)); vEco = eco; vHue = r3;
       `)
       .replace('#include <project_vertex>', `vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <worldpos_vertex>', `vec4 worldPosition = vec4(transformed, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vT; varying float vVar; varying float vShade;`)
+        varying float vT; varying float vVar; varying float vShade; varying vec4 vEco; varying float vHue;`)
       .replace('#include <color_fragment>', `
-        // gepflegter, sattgrüner Rasen: helle Wurzeln (kein dunkles Flimmern), wenig Farbstreuung
-        vec3 root = vec3(0.09, 0.22, 0.05);
-        vec3 tip = mix(vec3(0.2, 0.5, 0.1), vec3(0.27, 0.58, 0.12), vVar);
-        tip = mix(tip, vec3(0.17, 0.44, 0.09), vShade*0.4);
-        diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 0.7, vT));
+        // satter, natürlicher Rasen: dunkler Grund, Spitzen in leicht unterschiedlichen Grüntönen (einige gelblicher, einige bläulicher)
+        vec3 root = vec3(0.045, 0.1, 0.022);
+        vec3 tip = mix(vec3(0.1, 0.235, 0.045), vec3(0.145, 0.285, 0.055), vVar);
+        tip = mix(tip, vec3(0.16, 0.24, 0.05), step(0.82, vHue) * 0.7);   // gelbgrüne Halme
+        tip = mix(tip, vec3(0.06, 0.17, 0.06), step(vHue, 0.12) * 0.7);   // blaugrüne Halme
+        tip = mix(tip, tip * 0.72, vShade * 0.5);
+        // Klee: dunkler, bläulicher
+        tip = mix(tip, vec3(0.05, 0.15, 0.05), vEco.b * 0.6);
+        // Wiese: olivgrün, trockene Spitzen strohfarben
+        vec3 fieldTip = mix(vec3(0.1, 0.23, 0.05), vec3(0.17, 0.26, 0.07), vHue);
+        fieldTip = mix(fieldTip, vec3(0.32, 0.29, 0.12), step(0.86, vHue) * smoothstep(0.4, 0.8, vEco.a)); // vereinzelt trockene Halme
+        tip = mix(tip, fieldTip, vEco.r);
+        diffuseColor.rgb = mix(root, tip, smoothstep(0.0, 0.55, vT));
       `)
       // Halme leicht durchscheinend: Licht von hinten aufhellen
       .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * 0.12 * vT;\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'grass-v2';
+  mat.customProgramCacheKey = () => 'grass-v3';
   const mesh = new THREE.Mesh(blade, mat);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;

@@ -140,6 +140,6 @@ Alles ist in `CREDITS.txt` aufgeführt.
 ## Offen
 
 - **Stimmen:** Die Vertonung lief noch nicht, weil das OpenAI-Konto kein Guthaben hatte. Nach dem Aufladen `tools/voices.mjs` starten, dann `npm run build` und den Site-Build ausführen.
-- **Feinschliff:** Leistung auf echten Rechnern messen (Ziel 60 fps auf Mittelklasse-GPU; Kostentreiber Bäume, Gras, Figuren, AO). Zum Nachbessern: Wetterwechsel, Stimmen für Szenarien 51–56. Innenräume: begehbare Läden seit 03.12.2026 (`interiors.ts`, `shoppers.ts`).
+- **Feinschliff:** Leistung auf echten Rechnern messen (Ziel 60 fps auf Mittelklasse-GPU; Kostentreiber Bäume, Gras, Figuren, AO). Zum Nachbessern: Wetterwechsel, Stimmen für Szenarien 51–56. Innenräume: begehbare Läden seit 03.12.2026 (`interiors.ts`, `shoppers.ts`). Straßen mit Schwebeautos, Scootern und Stadtmöbeln sowie abwechslungsreiche Natur (Wiesen, Wildblumen, Beete, 15 Baum-/Buscharten) seit 04.12.2026 (`streets.ts`, `flowers.ts`).
 - **Figuren:** Kinder, Berufskleidung, Helm und Kopftuch sind noch Rocketbox (im CC0-Paket fehlen passende Teile); MPFB-Figuren haben keine Gesichts-Morphs (kein Lippen-/Blinzel-Spiel).
 - **Animation:** Animation der Figuren aus echten Bewegungsdaten statt prozedural.

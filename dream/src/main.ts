@@ -8,9 +8,11 @@ import { Player } from './engine/player';
 import { createSky } from './world/sky';
 import { bakeFields, createTerrain } from './world/terrain';
 import { createGrass } from './world/grass';
+import { createFlowers } from './world/flowers';
 import { createWater } from './world/water';
 import { createTrees } from './world/trees';
 import { createBuildings } from './world/buildings';
+import { createStreets } from './world/streets';
 import { createSkyline } from './world/skyline';
 import { STARTS } from './world/layout';
 import { World } from './world/world';
@@ -71,15 +73,20 @@ export async function enter(opts: EnterOptions) {
   (terrain.material as THREE.MeshStandardMaterial).envMapIntensity = 0.38;
   gfx.scene.add(terrain);
   ov.setProgress(0.5);
-  const grass = createGrass(fields, 360_000, 40);
+  const grass = createGrass(fields, 360_000, 33);
   (grass.mesh.material as THREE.MeshStandardMaterial).envMap = gfx.scene.environment;
   (grass.mesh.material as THREE.MeshStandardMaterial).envMapIntensity = 0.45;
   gfx.scene.add(grass.mesh);
+  const flowers = createFlowers(fields, 34_000, 30);
+  for (const m of flowers.group.children) (m as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material.envMap = gfx.scene.environment;
+  gfx.scene.add(flowers.group);
   gfx.scene.add(createWater(sky.sunDir, true));
   const trees = createTrees();
   gfx.scene.add(trees.group);
   ov.setProgress(0.6);
   gfx.scene.add(createBuildings());
+  const streets = createStreets();
+  gfx.scene.add(streets.group);
   gfx.scene.add(createSkyline());
   ov.setProgress(0.7);
 
@@ -88,16 +95,17 @@ export async function enter(opts: EnterOptions) {
     const size = q === 'high' ? 4096 : 2048;
     if (sky.sun.shadow.mapSize.x !== size) { sky.sun.shadow.mapSize.set(size, size); sky.sun.shadow.map?.dispose(); (sky.sun.shadow as { map: unknown }).map = null; }
     (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 120_000 : q === 'medium' ? 220_000 : 360_000;
+    ((flowers.group.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 10_000 : q === 'medium' ? 20_000 : 34_000;
   };
   if (/[?&]q=(low|medium|high)/.test(location.search)) gfx.setQuality(location.search.match(/[?&]q=(low|medium|high)/)![1] as 'low');
 
   const player = new Player(gfx.camera, ov.canvas);
-  player.dynamic.push(...trees.colliders);
+  player.dynamic.push(...trees.colliders, ...streets.colliders);
   const start = STARTS[opts.district];
   player.pos.set(start.x, 0, start.z);
   player.yaw = start.yaw;
 
-  world = new World({ gfx, ov, lids, player, sky, grass, trees, base, district: opts.district, exit });
+  world = new World({ gfx, ov, lids, player, sky, grass, flowers, trees, streets, base, district: opts.district, exit });
   (window as unknown as { __dreamDebug?: unknown }).__dreamDebug = { world, player, gfx, THREE };
   await world.load((p) => ov.setProgress(0.7 + p * 0.3));
   // Shader vorkompilieren, damit der erste Blick nicht ruckelt

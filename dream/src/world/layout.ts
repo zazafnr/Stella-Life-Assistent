@@ -11,11 +11,48 @@ export const LAKE = { x: -175, z: 70, rx: 52, rz: 36 };
 /** Wege als Polylinien mit Breite. kind bestimmt Belag. */
 export interface Path { pts: V2[]; w: number; kind: 'street' | 'path' | 'plaza' | 'gravel'; }
 
+/** Ecken abrunden (Chaikin), Endpunkte bleiben */
+export function smoothLine(pts: V2[], it = 3): V2[] {
+  let p = pts;
+  for (let k = 0; k < it; k++) {
+    const o: V2[] = [p[0]!];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i]!, [bx, bz] = p[i + 1]!;
+      if (i > 0) o.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]);
+      if (i < p.length - 2) o.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+    }
+    o.push(p[p.length - 1]!);
+    p = o;
+  }
+  return p;
+}
+
+/**
+ * Straßen außerhalb der Fußgängerzonen (streets.ts baut Fahrbahn, Bordsteine, Scooter-Spur, Grünstreifen, Gehsteig).
+ * Querschnitt als Abstand von der Mittellinie: Fahrbahn | Bordstein | Scooter-Spur | Grünstreifen | Gehsteig.
+ */
+export type RoadKind = 'blvd' | 'lane';
+export const PROFILE: Record<RoadKind, { road: number; curb: number; bike: number; green: number; walk: number }> = {
+  blvd: { road: 3.3, curb: 3.55, bike: 5.25, green: 6.85, walk: 9.45 },
+  lane: { road: 2.6, curb: 2.8, bike: 2.8, green: 2.8, walk: 4.8 },
+};
+export interface Street { id: string; pts: V2[]; kind: RoadKind; /** Zebrastreifen (Weltpunkte auf der Mittellinie) */ cross: V2[]; /** Einmündungen (Weltpunkt, Breite) */ joins: { at: V2; w: number }[]; /** Schwebeautos */ traffic: boolean; }
+export const STREETS: Street[] = [
+  // Parkallee: vom Park bis zur Market Street
+  { id: 'park-blvd', kind: 'blvd', pts: smoothLine([[-206, 1.2], [-120, -10], [-91, -31.6]]), cross: [[-120.5, -10]], joins: [], traffic: true },
+  // Skyport → Garden Homes
+  { id: 'east-blvd', kind: 'blvd', pts: smoothLine([[148, -10], [200, -10], [264, -10]], 1), cross: [[176, -10]], joins: [{ at: [201.5, -10], w: 9.6 }], traffic: true },
+  // Garden Homes Wohnstraße (ruhig, ohne Durchgangsverkehr)
+  { id: 'homes-lane', kind: 'lane', pts: smoothLine([[201.5, -0.6], [206.5, 60], [216.5, 120]]), cross: [], joins: [], traffic: false },
+];
+
 export const PATHS: Path[] = [
-  // Hauptachse West–Ost: Park → Market Street → Skyport → Garden Homes
-  { pts: [[-260, 10], [-200, 0], [-120, -10], [-80, -40], [70, -40], [110, -20], [160, -5], [260, -5]], w: 8, kind: 'street' },
+  // Parkweg im Westen (setzt die Parkallee fort)
+  { pts: [[-262, 10], [-205, 1.2]], w: 4, kind: 'gravel' },
   // Market Street (breite Fußgängerzone)
   { pts: [[-80, -40], [70, -40]], w: 30, kind: 'plaza' },
+  // Market Street → Skyport Plaza (Fußgänger)
+  { pts: [[70, -40], [110, -20]], w: 10, kind: 'plaza' },
   // Park-Rundweg um den See (Joggingweg)
   { pts: ellipse(LAKE.x, LAKE.z, LAKE.rx + 12, LAKE.rz + 10, 36), w: 3.2, kind: 'gravel' },
   // Park-Querweg
@@ -24,10 +61,10 @@ export const PATHS: Path[] = [
   { pts: [[-10, -40], [-5, 20], [10, 80], [40, 100]], w: 6, kind: 'path' },
   // Skyport → Campus
   { pts: [[110, -20], [130, 40], [160, 110], [180, 130]], w: 6, kind: 'path' },
-  // Garden Homes Wohnstraße
-  { pts: [[200, -5], [205, 60], [215, 120]], w: 7, kind: 'street' },
   // Schule ↔ Campus
   { pts: [[40, 100], [100, 120], [180, 130]], w: 5, kind: 'path' },
+  // Straßen (Belag unter der Straßenfläche, Abstand für Häuser und Bäume)
+  ...STREETS.map((st): Path => ({ pts: st.pts, w: PROFILE[st.kind].walk * 2, kind: 'street' })),
 ];
 
 /** befestigte Flächen (Kreis/Ellipse) */
@@ -133,8 +170,8 @@ export const SPOTS: Record<string, Spot> = {
   'lake-bench': s(-175, 118, Math.PI),
   'meadow-south': s(-210, 130, 0),
   'skybus-cabin': s(140, -34, 0),
-  'garbage-truck': s(208, 70, 0),
-  'delivery-van': s(206, 100, 0),
+  'garbage-truck': s(204.4, 70, 0),   // Gehsteig der Wohnstraße, Müllauto steht daneben
+  'delivery-van': s(208.6, 100, 0),
   'office-steps': s(138, 12, Math.PI / 2),
   'lake-path': s(-175, 70 - 46, Math.PI / 2),
   'bench-willow': s(-230, 50, 1.4),
@@ -169,7 +206,7 @@ export const SPOTS: Record<string, Spot> = {
 export const SEAT_SPOTS = ['trattoria-table', 'beanlab-table'];
 
 export const STARTS = {
-  park: { x: -150, z: -2, yaw: Math.PI * 0.85 },   // Wiese am Park, Blick über den See
+  park: { x: -150, z: 6, yaw: Math.PI * 0.85 },    // Wiese am Park (hinter der Parkallee), Blick über den See
   school: { x: 20, z: 70, yaw: Math.PI * 0.95 },   // Weg zur Schule, Blick auf den Schulhof
 };
 
@@ -192,27 +229,64 @@ export function distToPolyline(x: number, z: number, pts: V2[]): number {
   return best;
 }
 
-/** 0 = Wiese, 1 = voll befestigt; plus Belagsart */
-export function surfaceAt(x: number, z: number): { paved: number; kind: Path['kind'] | 'grass' } {
-  let paved = 0; let kind: Path['kind'] | 'grass' = 'grass';
+/** 0 = Wiese, 1 = voll befestigt; plus Belagsart und Abstand zur nächsten befestigten Fläche (m, innen negativ) */
+export function surfaceAt(x: number, z: number): { paved: number; kind: Path['kind'] | 'grass'; edge: number; flat: number } {
+  let paved = 0; let kind: Path['kind'] | 'grass' = 'grass'; let edge = 99; let flat = 0;
   for (const p of PATHS) {
     const d = distToPolyline(x, z, p.pts) - p.w / 2;
-    const v = 1 - smooth(0, 1.2, d);
+    edge = Math.min(edge, d);
+    const v = p.kind === 'street' ? 1 - smooth(-0.2, 0.6, d) : 1 - smooth(0, 1.2, d); // Straßen: scharfe Kante (Randstein)
     if (v > paved) { paved = v; kind = p.kind; }
   }
   for (const p of PLAZAS) {
     const d = (Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz) - 1) * Math.min(p.rx, p.rz);
+    edge = Math.min(edge, d);
     const v = 1 - smooth(0, 1.5, d);
     if (v > paved) { paved = v; kind = p.kind; }
   }
   for (const b of BUILDINGS) {
+    if (Math.abs(x - b.x) > b.w + b.d + 30 || Math.abs(z - b.z) > b.w + b.d + 30) continue;
     const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
-    const d = Math.max(Math.abs(lx) - b.w / 2 - 3, Math.abs(lz) - b.d / 2 - 3);
+    // Wohnhäuser: Garten rundum (Rasen, aber eben wie ein Platz)
+    const house = b.kind === 'house';
+    const d = house ? Math.max(Math.abs(lx) - b.w / 2 - 0.3, Math.abs(lz) - b.d / 2 - 0.3) : Math.max(Math.abs(lx) - b.w / 2 - 3, Math.abs(lz) - b.d / 2 - 3);
+    edge = Math.min(edge, d);
     const v = 1 - smooth(0, 1.5, d);
     if (v > paved) { paved = v; kind = 'plaza'; }
+    if (house) flat = Math.max(flat, 1 - smooth(0, 4, Math.max(Math.abs(lx) - b.w / 2 - 6, Math.abs(lz) - b.d / 2 - 8)));
   }
-  return { paved, kind };
+  return { paved, kind, edge, flat: Math.max(flat, paved) };
 }
+
+/** Lage eines Punktes zu einer Polylinie: Strecke entlang (m), Seite (+1 = rechts in Laufrichtung, wie die Normale von pointAt), Abstand */
+export function project(pts: V2[], x: number, z: number): { along: number; side: number; dist: number; dir: V2 } {
+  let best = Infinity, along = 0, side = 1, acc = 0, dir: V2 = [1, 0];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (len * len)));
+    const px = ax + dx * t - x, pz = az + dz * t - z, d = Math.hypot(px, pz);
+    if (d < best) { best = d; along = acc + t * len; side = Math.sign(dx * (z - az) - dz * (x - ax)) || 1; dir = [dx / len, dz / len]; }
+    acc += len;
+  }
+  return { along, side, dist: best, dir };
+}
+
+/** Punkt auf einer Polylinie bei Strecke s, plus Normale (rechts in Laufrichtung; x = Osten, z = Süden) */
+export function pointAt(pts: V2[], s: number): { x: number; z: number; nx: number; nz: number; dx: number; dz: number } {
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i]!, [bx, bz] = pts[i + 1]!;
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    if (s <= acc + len || i === pts.length - 2) {
+      const t = Math.max(0, Math.min(1, (s - acc) / len)), dx = (bx - ax) / len, dz = (bz - az) / len;
+      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx: -dz, nz: dx, dx, dz };
+    }
+    acc += len;
+  }
+  return { x: 0, z: 0, nx: 0, nz: 1, dx: 1, dz: 0 };
+}
+export function lineLength(pts: V2[]): number { let l = 0; for (let i = 0; i < pts.length - 1; i++) l += Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![1] - pts[i]![1]); return l; }
 
 export const rotX = (x: number, z: number, a: number) => x * Math.cos(a) + z * Math.sin(a);
 export const rotZ = (x: number, z: number, a: number) => -x * Math.sin(a) + z * Math.cos(a);
@@ -224,7 +298,7 @@ export function heightAt(x: number, z: number): number {
   // Ränder steigen an (natürliche Begrenzung)
   const ex = Math.max(0, Math.abs(x) - 275) / 50, ez = Math.max(0, Math.abs(z) - 175) / 40;
   const rim = (ex * ex + ez * ez) * 0.3; // nur leicht: draußen geht die Stadt weiter
-  const pv = surfaceAt(x, z).paved;
+  const pv = surfaceAt(x, z).flat;
   let h = n * (1 - pv * 0.85) + rim;
   // See: ruhiges Becken. Wasserlinie genau am Ellipsenrand (ld = 1), sanfter Uferhang, Hügel erst weiter draußen
   const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);

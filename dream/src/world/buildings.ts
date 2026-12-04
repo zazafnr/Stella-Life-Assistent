@@ -58,8 +58,7 @@ function kiosk(parts: Parts, b: Building, rnd: () => number) {
 function house(parts: Parts, b: Building, rnd: () => number) {
   terrace(parts, { w: b.w, d: b.d, h: b.h, fh: 3.4, round: 2.6, setback: 1.6, greenery: 0.8, light: 'warm' }, rnd);
   parts.wood.push(box(1.6, 2.4, 0.15, 0, 0, b.d / 2 - 0.85)); // Haustür (hinter der Kante)
-  for (let i = 0; i < 9; i++) bush(parts, -b.w / 2 - 3 + (i * (b.w + 6)) / 8, 0, b.d / 2 + 6.5, 0.7, rnd);
-  smallTree(parts, b.w / 2 + 3, 0, b.d / 2 + 4, 4.5, rnd);
+  // Vorgarten: Hecke und Strauch kommen aus trees.ts (echte Büsche)
 }
 
 const HOLO: { lines: [string, string]; hue: number }[] = [
@@ -154,8 +153,7 @@ export function createBuildings(): THREE.Group {
     const top = new THREE.TorusGeometry(1.95, 0.12, 6, 28); top.rotateX(Math.PI / 2); top.translate(0, 0.55, 0); parts.white.push(top);
     const soil = new THREE.CylinderGeometry(1.85, 1.85, 0.4, 24); soil.translate(0, 0.25, 0); parts.dark.push(soil);
     const lr = new THREE.TorusGeometry(2.02, 0.025, 4, 32); lr.rotateX(Math.PI / 2); lr.translate(0, 0.08, 0); parts.cool.push(lr);
-    const rnd = rng(Math.round(t.x * 31 + t.z * 7));
-    for (let i = 0; i < 5; i++) { const a = rnd() * Math.PI * 2; bush(parts, Math.cos(a) * 1.2, 0.4, Math.sin(a) * 1.2, 0.45, rnd); }
+    // bepflanzt mit Blumen und Bodendeckern (flowers.ts)
     const y = ground(t.x, t.z) - 0.02;
     place(all, parts, new THREE.Matrix4().makeTranslation(t.x, y, t.z), y, 3.8);
   }

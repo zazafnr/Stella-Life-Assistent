@@ -7,15 +7,27 @@ const RES = 1; // Meter je Probe
 const NX = Math.round((EXT.maxX - EXT.minX) / RES) + 1;
 const NZ = Math.round((EXT.maxZ - EXT.minZ) / RES) + 1;
 
-export interface Fields { height: Float32Array; mask: Uint8Array; }
+export interface Fields { height: Float32Array; mask: Uint8Array; /** Natur: R = Wiese (hohes Gras), G = Wildblumen, B = Klee, A = Trockenheit */ eco: Uint8Array; }
 
 const KIND = { grass: 0, street: 1, plaza: 2, path: 3, gravel: 4 } as const;
+
+// Wertrauschen für die Naturkarte (fest, damit die Welt immer gleich aussieht)
+function hash2(x: number, z: number) { const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); }
+function vnoise(x: number, z: number) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return (a * (1 - sx) + b * sx) * (1 - sz) + (c * (1 - sx) + d * sx) * sz;
+}
+const fbm = (x: number, z: number) => vnoise(x, z) * 0.65 + vnoise(x * 2.3 + 17, z * 2.3 - 9) * 0.35;
+const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Felder backen (dauert ca. 1 s; läuft während der weißen Blende). In Etappen, damit die Seite nicht hängt. */
 export async function bakeFields(onProgress: (p: number) => void): Promise<Fields> {
   const height = new Float32Array(NX * NZ);
   // Maske RGBA: R = befestigt, G = Belagsart*50, B = Uferzone, A = Grasdichte
   const mask = new Uint8Array(NX * NZ * 4);
+  const eco = new Uint8Array(NX * NZ * 4);
   for (let j = 0; j < NZ; j++) {
     const z = EXT.minZ + j * RES;
     for (let i = 0; i < NX; i++) {
@@ -30,10 +42,19 @@ export async function bakeFields(onProgress: (p: number) => void): Promise<Field
       mask[k * 4 + 2] = Math.round(shore * 255);
       const outside = x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ ? 0.6 : 1;
       mask[k * 4 + 3] = Math.round(Math.max(0, 1 - s.paved * 1.4 - shore * 1.2) * 255 * outside);
+      // Wiesen abseits der Wege (im Park am meisten), dazwischen gemähter Rasen mit Klee; Blumen fleckig
+      const bias = x < -100 ? 0.12 : z > 40 ? 0.04 : -0.1;
+      const meadow = sm(2.5, 8, s.edge) * sm(0.5 - bias, 0.66 - bias, fbm(x * 0.016, z * 0.016)) * (1 - shore);
+      const fl = meadow * sm(0.42, 0.7, fbm(x * 0.06 + 31, z * 0.06 - 7)) + (1 - meadow) * 0.22 * sm(0.62, 0.8, fbm(x * 0.09 - 3, z * 0.09 + 5));
+      const clover = (1 - meadow) * sm(0.55, 0.72, fbm(x * 0.05 + 11, z * 0.05 + 4));
+      eco[k * 4] = Math.round(meadow * 255);
+      eco[k * 4 + 1] = Math.round(Math.min(1, fl) * 255);
+      eco[k * 4 + 2] = Math.round(clover * 255);
+      eco[k * 4 + 3] = Math.round(fbm(x * 0.011 - 40, z * 0.011 + 13) * 255);
     }
     if (j % 40 === 0) { onProgress(j / NZ); await new Promise((r) => setTimeout(r, 0)); }
   }
-  fields = { height, mask };
+  fields = { height, mask, eco };
   return fields;
 }
 
@@ -57,12 +78,17 @@ export function grassDensity(x: number, z: number): number {
   return fields.mask[(j * NX + i) * 4 + 3]! / 255;
 }
 
-export function fieldTextures(f: Fields) {
+const texCache = new WeakMap<Fields, ReturnType<typeof makeFieldTextures>>();
+/** Feld-Texturen (einmal je Feld, Gelände, Gras und Blumen teilen sie) */
+export function fieldTextures(f: Fields) { let t = texCache.get(f); if (!t) { t = makeFieldTextures(f); texCache.set(f, t); } return t; }
+function makeFieldTextures(f: Fields) {
   const hTex = new THREE.DataTexture(f.height, NX, NZ, THREE.RedFormat, THREE.FloatType);
   hTex.magFilter = THREE.LinearFilter; hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
   const mTex = new THREE.DataTexture(f.mask, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
   mTex.magFilter = THREE.LinearFilter; mTex.minFilter = THREE.LinearFilter; mTex.needsUpdate = true;
-  return { hTex, mTex, ext: new THREE.Vector4(EXT.minX, EXT.minZ, EXT.maxX - EXT.minX, EXT.maxZ - EXT.minZ) };
+  const eTex = new THREE.DataTexture(f.eco, NX, NZ, THREE.RGBAFormat, THREE.UnsignedByteType);
+  eTex.magFilter = THREE.LinearFilter; eTex.minFilter = THREE.LinearFilter; eTex.needsUpdate = true;
+  return { hTex, mTex, eTex, ext: new THREE.Vector4(EXT.minX, EXT.minZ, EXT.maxX - EXT.minX, EXT.maxZ - EXT.minZ) };
 }
 
 export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolean) => THREE.Texture): Promise<THREE.Mesh> {
@@ -74,7 +100,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
   for (let i = 0; i < pos.count; i++) pos.setY(i, ground(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
 
-  const { mTex, ext } = fieldTextures(f);
+  const { mTex, eTex, ext } = fieldTextures(f);
   const T = (n: string, srgb: boolean) => { const t = tex(n, srgb); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const maps = {
     gD: T('grass_diff', true), gN: T('grass_nor', false),
@@ -87,7 +113,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.3 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      uMask: { value: mTex }, uExt: { value: ext },
+      uMask: { value: mTex }, uEco: { value: eTex }, uExt: { value: ext },
       ...Object.fromEntries(Object.entries(maps).map(([k, v]) => [k, { value: v }])),
     });
     sh.vertexShader = sh.vertexShader
@@ -95,7 +121,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vW; uniform sampler2D uMask; uniform vec4 uExt;
+        varying vec3 vW; uniform sampler2D uMask, uEco; uniform vec4 uExt;
         uniform sampler2D gD,gN,pD,pN,sD,sN,vD,vN,dD;
         float hh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*45758.5); }
         float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x), mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x), f.y); }
@@ -119,7 +145,14 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           // Gras: zwei Maßstäbe gegen Kachelmuster
           vec2 g1 = vW.xz/6.0, g2 = vW.xz/17.0 + 0.37;
           vec3 grass = mix(texture2D(gD,g1).rgb, texture2D(gD,g2).rgb, 0.45);
-          grass *= mix(vec3(0.62,0.95,0.5), vec3(0.8,1.1,0.6), macro);
+          // Naturkarte: Rasen sattgrün, Wiese olivgrün mit trockenen Halmen, Kleeflecken dunkler und bläulicher
+          vec4 eco = texture2D(uEco, muv);
+          float patchy = vn(vW.xz*0.35)*0.6 + vn(vW.xz*1.3)*0.4;
+          vec3 lawn = mix(vec3(0.2,0.46,0.14), vec3(0.26,0.54,0.17), macro) * (0.85 + 0.25*patchy);
+          vec3 field = mix(vec3(0.28,0.5,0.17), vec3(0.4,0.54,0.22), eco.a*0.7) * (0.88 + 0.24*patchy);
+          vec3 tintG = mix(lawn, field, eco.r);
+          tintG = mix(tintG, vec3(0.17,0.4,0.17), eco.b*0.7);
+          grass *= tintG;
           vec3 gnor = normalize(mix(texture2D(gN,g1).xyz, texture2D(gN,g2).xyz, 0.5)*2.0-1.0);
           vec3 dirt = texture2D(dD, vW.xz/3.0).rgb;
           // heller warmer Sand, zum Wasser hin nass und dunkler
@@ -155,7 +188,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           normal = nw;
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-v3';
+  mat.customProgramCacheKey = () => 'terrain-v4';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';

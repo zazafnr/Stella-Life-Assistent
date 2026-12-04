@@ -278,7 +278,7 @@ export class Person {
     } else if (this.pose === 'walk' && !this.route && !this.chores) this.pose = 'stand';
     if (this.chores && this.busy && this.pose === 'walk') this.pose = 'stand';
     if (this.route && this.busy && this.pose === 'walk') this.pose = 'stand';
-    if (this.route && !this.busy) this.pose = this.pose === 'jog' ? 'jog' : 'walk';
+    if (this.route && !this.busy) this.pose = this.pose === 'jog' || this.pose === 'ride' ? this.pose : 'walk';
     const gy = floorAt(this.root.position.x, this.root.position.z) + this.seatY;
     this.root.position.y += (gy - this.root.position.y) * Math.min(1, dt * 10);
     this.root.rotation.y = this.facing;

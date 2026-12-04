@@ -6,8 +6,41 @@ import type { Audio } from '../engine/audio';
 import { SPOTS, AIR_LANES } from './layout';
 import { ground } from './terrain';
 import { mergeByMaterial } from './merge';
+import { roadLanes, STREET_INFO } from './streets';
+import { pointAt } from './layout';
 
-interface Car { obj: THREE.Object3D; curve: THREE.CatmullRomCurve3; u: number; speed: number; len: number; bob: number; model: number; idx: number; }
+/** Fahrspur am Boden: Autos landen am Straßenanfang, schweben 55 cm über der Fahrbahn, heben am Ende ab und fliegen hoch über der Straße zurück */
+interface RoadLane { curve: THREE.CatmullRomCurve3; len: number; factor: number; }
+interface Car { obj: THREE.Object3D; curve: THREE.CatmullRomCurve3; u: number; speed: number; len: number; bob: number; model: number; idx: number; road?: RoadLane; }
+
+const HOVER = 0.55;
+/** geschlossene Schleife: Straße → Steigflug mit Wende → Rückflug über dem anderen Gehsteig → Sinkflug mit Wende → Straße */
+function roadLoop(pts: [number, number][], back: number): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  const g = (x: number, z: number) => ground(x, z);
+  for (const [x, z] of pts) out.push(new THREE.Vector3(x, g(x, z) + HOVER, z));
+  const dirAt = (a: [number, number], b: [number, number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l] as const; };
+  const R = 5, lat = 2 * R; // Wende nach links, Rückweg 10 m seitlich versetzt
+  const end = pts[pts.length - 1]!, start = pts[0]!;
+  const [ex, ez] = dirAt(pts[pts.length - 2]!, end), [sx, sz] = dirAt(start, pts[1]!);
+  const ge = g(end[0], end[1]), gs = g(start[0], start[1]);
+  // Steigflug geradeaus, dann Wende (nach links = −Normale; Normale = (−dz, dx))
+  for (const [k, h] of [[10, 1.4], [22, 5], [34, 11]] as const) out.push(new THREE.Vector3(end[0] + ex * k, ge + h, end[1] + ez * k));
+  const nEx = -ez, nEz = ex;
+  const ce = [end[0] + ex * 40 - nEx * R, end[1] + ez * 40 - nEz * R];
+  for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI; out.push(new THREE.Vector3(ce[0]! + nEx * R * Math.cos(a) + ex * R * Math.sin(a), ge + 15 + (back - 15) * (i / 6), ce[1]! + nEz * R * Math.cos(a) + ez * R * Math.sin(a))); }
+  // Rückflug über der Straße, seitlich versetzt
+  for (let i = pts.length - 1; i >= 0; i -= 5) {
+    const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
+    const [dx, dz] = dirAt(a, b);
+    out.push(new THREE.Vector3(pts[i]![0] + dz * lat, Math.max(g(pts[i]![0], pts[i]![1]), gs) + back, pts[i]![1] - dx * lat));
+  }
+  const nSx = -sz, nSz = sx;
+  const cs = [start[0] - sx * 40 - nSx * R, start[1] - sz * 40 - nSz * R];
+  for (let i = 0; i <= 6; i++) { const a = Math.PI + (i / 6) * Math.PI; out.push(new THREE.Vector3(cs[0]! + nSx * R * Math.cos(a) + sx * R * Math.sin(a), gs + back - (back - 14) * (i / 6), cs[1]! + nSz * R * Math.cos(a) + sz * R * Math.sin(a))); }
+  for (const [k, h] of [[30, 9], [19, 3.8], [9, 1.2]] as const) out.push(new THREE.Vector3(start[0] - sx * k, gs + h, start[1] - sz * k));
+  return out;
+}
 
 const LANES = AIR_LANES;
 
@@ -50,6 +83,7 @@ export class Traffic {
   private hums: { pn: PannerNode; g: GainNode; car: Car | null }[] = [];
   private bus: { obj: THREE.Object3D; t: number } | null = null;
   parked: THREE.Object3D[] = [];
+  private roads: RoadLane[] = [];
 
   constructor(private scene: THREE.Scene, private audio: Audio) { this.loader.setMeshoptDecoder(MeshoptDecoder); }
 
@@ -76,6 +110,19 @@ export class Traffic {
         this.cars.push({ obj, curve, u: i / lane.n + Math.random() * 0.05, speed: lane.speed * (0.9 + Math.random() * 0.2), len, bob: Math.random() * 6, model, idx: counts[model]!++ });
       }
     }
+    // Schwebeautos auf den Straßen
+    const lanes = roadLanes();
+    lanes.forEach((ln, li) => {
+      const curve = new THREE.CatmullRomCurve3(roadLoop(ln.pts, 36 + (li % 2) * 5), true, 'centripetal');
+      const len = curve.getLength();
+      const road: RoadLane = { curve, len, factor: 1 };
+      this.roads.push(road);
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const model = k++ % cars.length;
+        this.cars.push({ obj: new THREE.Object3D(), curve, u: (i + Math.random() * 0.3) / n, speed: 0, len, bob: Math.random() * 6, model, idx: counts[model]!++, road });
+      }
+    });
     cars.forEach((src, mi) => {
       const tpl = src.clone(true); tpl.position.set(0, 0, 0); tpl.rotation.set(0, 0, 0); tpl.scale.set(1, 1, 1);
       const list: THREE.InstancedMesh[] = [];
@@ -98,7 +145,21 @@ export class Traffic {
       this.scene.add(o); this.parked.push(o);
     };
     park('garbagetruck', 'garbage-truck', 3.4, 2.5, 0);
-    park('van', 'delivery-van', 2.8, 1.5, 0);
+    park('van', 'delivery-van', 3.4, 1.5, 0);
+    // geparkte Schwebeautos am Rand der Wohnstraße
+    {
+      const lane = STREET_INFO.find((i) => i.st.id === 'homes-lane');
+      if (lane) for (const [s, side, name] of [[38, -1, 'car_white'], [92, 1, 'car_champagne'], [112, -1, 'car_graphite']] as const) {
+        const src = get(name); if (!src) continue;
+        const p = pointAt(lane.st.pts, s);
+        const o = prep(src);
+        const x = p.x + p.nx * side * 1.35, z = p.z + p.nz * side * 1.35;
+        o.position.set(x, ground(x, z) + 0.42, z);
+        o.rotation.y = Math.atan2(p.dx * side, p.dz * side);
+        o.userData.hover = 0.42;
+        this.scene.add(o); this.parked.push(o);
+      }
+    }
     park('skybus', 'skybus-cabin', 4, -4.5, Math.PI / 2, 0.6);
     // ein Sky-Bus fliegt
     const busSrc = get('skybus');
@@ -122,18 +183,35 @@ export class Traffic {
   update(dt: number, cam: THREE.Vector3) {
     this.swarm?.update(dt);
     const p = new THREE.Vector3(), tan = new THREE.Vector3();
+    // Bremsen: steht der Spieler auf einer Fahrspur vor einem Auto, hält die ganze Spur an (so fährt keiner auf)
+    for (const r of this.roads) {
+      let stop = false;
+      for (const car of this.cars) {
+        if (car.road !== r || car.obj.position.y - ground(car.obj.position.x, car.obj.position.z) > 2.5) continue;
+        r.curve.getTangentAt(Math.min(0.9995, Math.max(0, car.u)), tan);
+        const wx = cam.x - car.obj.position.x, wz = cam.z - car.obj.position.z;
+        const tl = Math.hypot(tan.x, tan.z) || 1, ahead = (wx * tan.x + wz * tan.z) / tl, side = Math.abs(wx * tan.z - wz * tan.x) / tl;
+        if (ahead > 0 && ahead < 10 && side < 1.7) stop = true;
+      }
+      r.factor += ((stop ? 0 : 1) - r.factor) * Math.min(1, dt * (stop ? 3 : 0.8));
+    }
     for (const car of this.cars) {
+      if (car.road) {
+        const h = car.obj.position.y - ground(car.obj.position.x, car.obj.position.z);
+        car.speed = (11 + Math.min(1, Math.max(0, h) / 20) * 9) * car.road.factor;
+      }
       car.u += (car.speed * dt) / car.len;
       if (car.u >= 1) car.u -= Math.floor(car.u);
       const u = Math.min(0.9995, Math.max(0, car.u));
       car.curve.getPointAt(u, p);
       car.curve.getTangentAt(u, tan);
       car.bob += dt;
-      car.obj.position.copy(p).add(new THREE.Vector3(0, Math.sin(car.bob * 1.3) * 0.25, 0));
+      const low = car.road ? Math.min(1, Math.max(0, p.y - ground(p.x, p.z) - HOVER) / 5) : 1; // am Boden: ruhig, kaum Schräglage
+      car.obj.position.copy(p).add(new THREE.Vector3(0, Math.sin(car.bob * 1.3) * (0.03 + 0.22 * low), 0));
       const yaw = Math.atan2(tan.x, tan.z);
       const ahead = new THREE.Vector3(); car.curve.getTangentAt(Math.min(0.9995, u + 0.01), ahead);
       const turn = Math.atan2(ahead.x, ahead.z) - yaw;
-      car.obj.rotation.set(-tan.y * 0.6, yaw, -Math.atan2(Math.sin(turn), Math.cos(turn)) * 6, 'YXZ');
+      car.obj.rotation.set(-tan.y * 0.6, yaw, -Math.atan2(Math.sin(turn), Math.cos(turn)) * (car.road ? 2 + 4 * low : 6), 'YXZ');
       car.obj.updateMatrix();
       for (const im of this.inst[car.model] ?? []) im.setMatrixAt(car.idx, car.obj.matrix);
     }

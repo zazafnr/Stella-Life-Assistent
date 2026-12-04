@@ -2,7 +2,7 @@
 // im Körperraum ausgerichtet ("aim"): unabhängig von den lokalen Achsen des Skeletts, deshalb robust für alle Figuren.
 import * as THREE from 'three';
 
-export type Pose = 'stand' | 'walk' | 'jog' | 'sit' | 'lean' | 'wheel' | 'work' | 'reach';
+export type Pose = 'stand' | 'walk' | 'jog' | 'sit' | 'lean' | 'wheel' | 'work' | 'reach' | 'ride';
 
 const B = {
   pelvis: 'Bip01_Pelvis', spine: 'Bip01_Spine', spine1: 'Bip01_Spine1', spine2: 'Bip01_Spine2', neck: 'Bip01_Neck', head: 'Bip01_Head',
@@ -159,9 +159,9 @@ export class Rig {
       for (const [th, ca, ft, toe, sgn] of legs) {
         const a = swing * sgn;
         const back = Math.max(0, -Math.sin(phase * sgn > 0 ? phase : phase + Math.PI)); // Schwungbein
-        const thighDir = rotX(new THREE.Vector3(0, -1, 0), -a);
+        const thighDir = rotX(new THREE.Vector3(0, -1, 0), pose === 'ride' ? (sgn > 0 ? 0.16 : -0.1) : -a); // Scooter: ein Fuß vorn, einer hinten
         this.aim(th, ca, this.body(thighDir.add(new THREE.Vector3(sgn * -0.02, 0, 0)).normalize()));
-        const knee = pose === 'stand' || pose === 'lean' || pose === 'work' || pose === 'reach' ? 0.04 : 0.1 + back * lift;
+        const knee = pose === 'stand' || pose === 'lean' || pose === 'work' || pose === 'reach' ? 0.04 : pose === 'ride' ? 0.14 : 0.1 + back * lift;
         this.aim(ca, ft, this.body(rotX(new THREE.Vector3(0, -1, 0), -a + knee).normalize()));
         this.aim(ft, toe, bd(0, -0.25 + Math.max(0, a) * 0.3, 1));
       }
@@ -200,6 +200,10 @@ export class Rig {
         const wv = Math.sin(t * 2.1 + side * 1.9) * 0.14, wx = Math.cos(t * 1.4 + side) * 0.1;
         this.aim(up, fore, bd(side * 0.2, -0.92, 0.32));
         this.aim(fore, hand, bd(side * -0.22 + wx, -0.3 + wv, 1));
+      } else if (pose === 'ride') {
+        // Hände am Lenker: Oberarme nach vorn-unten, Unterarme waagrecht nach vorn
+        this.aim(up, fore, bd(side * 0.22, -0.72, 0.62));
+        this.aim(fore, hand, bd(side * -0.05, -0.12, 1));
       } else if (pose === 'reach' && side === 1) {
         // rechte Hand greift ins Regal (Schulterhöhe), langsam vor und zurück
         const r = 0.5 + 0.5 * Math.sin(t * 0.8);
