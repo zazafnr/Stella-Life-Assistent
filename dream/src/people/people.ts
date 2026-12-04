@@ -15,7 +15,7 @@ export const floorHook: { fn: ((x: number, z: number) => number | null) | null }
 const floorAt = (x: number, z: number) => floorHook.fn?.(x, z) ?? ground(x, z);
 
 /** Ablauf einer Figur: hingehen, dann dur Sekunden in Haltung pose verweilen (dur 0 = nur Wegpunkt) */
-export interface Chore { x: number; z: number; dur: number; face?: number; pose?: Pose; look?: THREE.Vector3; phone?: boolean; }
+export interface Chore { x: number; z: number; dur: number; face?: number; pose?: Pose; look?: THREE.Vector3; phone?: boolean; /** trinkt ab und zu aus einer Tasse */ sip?: boolean; /** unterhält sich (Mund, Gesten) */ chat?: boolean; }
 
 export function fileFor(id: string): string {
   const d = DEFS[id];
@@ -156,6 +156,7 @@ export class Person {
   /** ab dieser Entfernung unsichtbar (Innenräume: früher) */
   far = 85;
   chores: Chore[] | null = null;
+  private cup: THREE.Mesh | null = null;
   choreI = 0;
   private choreT = 0;
 
@@ -221,8 +222,19 @@ export class Person {
       this.speed = Math.max(0, this.speed - dt * 6);
       if (c.face !== undefined) turn(c.face, 2.5);
       this.pose = c.pose ?? 'stand';
+      // trinken und reden (Takt je Figur verschieden)
+      const tt = performance.now() / 1000 + this.phase * 3;
+      this.rig.sip = c.sip ? THREE.MathUtils.smoothstep(Math.sin(tt * 0.5), 0.45, 0.75) : 0;
+      if (c.chat) { this.rig.talk = Math.sin(tt * 0.4) > 0.3 ? 0.45 + 0.25 * Math.sin(tt * 9) : 0; this.rig.gesture = 0.7; }
+      if (c.sip && !this.cup) {
+        this.cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.09, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+        this.cup.layers.set(2); this.root.add(this.cup);
+      }
+      if (this.cup) this.cup.visible = !!c.sip;
       if (this.choreT <= 0) {
         this.rig.look = null;
+        this.rig.sip = 0; if (c.chat) this.rig.talk = 0;
+        if (this.cup) this.cup.visible = false;
         if (c.phone) this.setPhone(false);
         this.choreI = (this.choreI + 1) % list.length;
       }
@@ -283,6 +295,15 @@ export class Person {
       this.rig.update(dt * detail, this.pose, this.speed, this.phase); // detail = Bilder seit der letzten Animation
     }
     if (this.phone?.mesh.visible) this.placePhone();
+    if (this.cup?.visible) {
+      // Tasse aufrecht in der rechten Hand
+      const H = this.rig.handBone().getWorldPosition(_a), F = this.rig.fingerBone().getWorldPosition(_b);
+      const c = _c.copy(H).lerp(F, 0.6);
+      this.root.updateMatrixWorld();
+      this.cup.position.copy(this.root.worldToLocal(c));
+      this.cup.rotation.set(0, 0, 0);
+      this.cup.scale.setScalar(1 / this.root.scale.x);
+    }
     // Kopfanker: knapp über dem Kopf
     const hp = this.rig.headBone().getWorldPosition(new THREE.Vector3());
     this.head.position.copy(this.root.worldToLocal(hp.add(new THREE.Vector3(0, 0.32, 0))));

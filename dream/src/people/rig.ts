@@ -39,6 +39,7 @@ export class Rig {
   phone = 0;         // 0…1 Handy in der Hand
   look: THREE.Vector3 | null = null; // Weltpunkt, auf den der Kopf schaut
   gesture = 0;
+  sip = 0;           // 0…1 Tasse zum Mund (rechte Hand)
 
   constructor(root: THREE.Object3D) {
     this.root = root;
@@ -223,6 +224,11 @@ export class Rig {
         this.aim(up, fore, bd(side * 0.2, -0.88, 0.4), this.phone);
         this.aim(fore, hand, bd(-0.3, 0.62, 0.72), this.phone);
         this.aim(hand, fing, bd(-0.25, 0.55, 0.3), this.phone * 0.8);
+      } else if (side === 1 && this.sip > 0.01) {
+        // Tasse zum Mund: Oberarm nach vorn, Unterarm hoch zum Kinn
+        this.aim(up, fore, bd(0.12, -0.5, 0.86), this.sip);
+        this.aim(fore, hand, bd(-0.62, 0.78, 0.05), this.sip);
+        this.aim(hand, fing, bd(-0.4, 0.3, 0.8), this.sip * 0.8);
       } else {
         this.aim(hand, fing, bd(side * 0.05, -1, 0.15), 0.7);
       }

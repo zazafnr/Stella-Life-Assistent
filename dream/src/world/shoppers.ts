@@ -104,7 +104,9 @@ export async function populateRooms(rooms: Room[], loader: PeopleLoader, scene: 
       p.seatY = -0.45 * p.def.scale;
       p.pose = 'sit';
       const sit = { p: s.p, face: s.face, pose: 'sit' as const };
-      p.chores = r() < 0.5 ? [chore(sit, 14 + r() * 10), chore(sit, 9 + r() * 6, { phone: true })] : [chore(sit, 40)];
+      // Café/Bäckerei: trinken, reden, aufs Handy schauen; Restaurant: reden und essen
+      const drinks = room.kind !== 'trattoria';
+      p.chores = [chore(sit, 10 + r() * 8, { chat: true, sip: drinks && r() < 0.5 }), (r() < 0.5 ? chore(sit, 8 + r() * 6, { phone: true }) : chore(sit, 8 + r() * 6, { sip: drinks })), chore(sit, 12 + r() * 10, { chat: true })];
       p.choreI = Math.floor(r() * p.chores.length);
     }
   }

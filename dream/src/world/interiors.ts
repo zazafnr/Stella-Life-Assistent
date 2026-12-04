@@ -8,8 +8,7 @@ import { ground } from './terrain';
 import { box, slab, rng, seedOf, tint } from './arch';
 import type { Pose } from '../people/rig';
 
-type IP = 'paint' | 'gloss' | 'metal' | 'dark' | 'clear' | 'warm' | 'cool' | 'fire';
-const IPS: IP[] = ['paint', 'gloss', 'metal', 'dark', 'clear', 'warm', 'cool', 'fire'];
+type IP = 'paint' | 'gloss' | 'metal' | 'dark' | 'clear' | 'warm' | 'cool' | 'fire' | 'pack';
 const Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 
 /** Hindernis (gedrehtes Rechteck, Welt) – Player prüft es wie Gebäude */
@@ -27,6 +26,67 @@ export interface Room {
   /** Eingang innen (Welt) */ entry: THREE.Vector3;
   doors: { l: THREE.Object3D; r: THREE.Object3D; at: THREE.Vector3; open: number }[];
   light: THREE.Vector3;
+}
+
+// ───────────────────────── Bild-Atlas ─────────────────────────
+// Ein Bild (8×8 Felder) für Verpackungen, Etiketten, Bilder und Plakate: viele verschiedene Motive, ein Draw-Call.
+const ATLAS_N = 8, CELL = 128;
+export const CELLS = { pack: [0, 40] as const, label: [40, 48] as const, art: [48, 56] as const, poster: [56, 64] as const };
+const POSTERS = ['Fresh today', 'Local apples', 'Grown in Haven', 'Oat milk −20 %', 'Repair, don’t replace', 'Seasonal tulips', 'Bread from 7:00', 'Zero waste refills'];
+function atlas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = ATLAS_N * CELL;
+  const g = c.getContext('2d')!;
+  const r = rng(777);
+  const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+  const PAL = [0xe63946, 0xf1faee, 0xa8dadc, 0x457b9d, 0xffb703, 0xfb8500, 0x2a9d8f, 0xe9c46a, 0xf4a261, 0x264653, 0x8ecae6, 0xd62828, 0xfefae0, 0x6a994e, 0xbc4749, 0xcdb4db, 0x3d405b, 0x81b29a];
+  const col = () => hex(PAL[Math.floor(r() * PAL.length)]!);
+  for (let i = 0; i < ATLAS_N * ATLAS_N; i++) {
+    const x0 = (i % ATLAS_N) * CELL, y0 = Math.floor(i / ATLAS_N) * CELL;
+    g.save(); g.beginPath(); g.rect(x0, y0, CELL, CELL); g.clip(); g.translate(x0, y0);
+    if (i < 40) {
+      // Verpackung: Grundfarbe, Band, Logo, „Schrift“-Striche
+      const bg = col(); g.fillStyle = bg; g.fillRect(0, 0, CELL, CELL);
+      const v = i % 4;
+      g.fillStyle = col();
+      if (v === 0) g.fillRect(0, CELL * 0.55, CELL, CELL * 0.22);
+      else if (v === 1) { g.beginPath(); g.arc(CELL / 2, CELL * 0.45, CELL * 0.22, 0, 7); g.fill(); }
+      else if (v === 2) for (let k = -4; k < 8; k++) { g.beginPath(); g.moveTo(k * 24, CELL); g.lineTo(k * 24 + 12, CELL); g.lineTo(k * 24 + 12 + CELL, 0); g.lineTo(k * 24 + CELL, 0); g.fill(); }
+      else { const gr = g.createLinearGradient(0, 0, 0, CELL); gr.addColorStop(0, bg); gr.addColorStop(1, g.fillStyle as string); g.fillStyle = gr; g.fillRect(0, 0, CELL, CELL); }
+      g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(CELL * 0.18, CELL * 0.14, CELL * 0.64, CELL * 0.18);
+      g.fillStyle = 'rgba(20,20,20,0.75)'; g.fillRect(CELL * 0.24, CELL * 0.2, CELL * (0.25 + r() * 0.3), CELL * 0.06);
+      g.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 3; k++) g.fillRect(CELL * 0.2, CELL * (0.82 + k * 0.05), CELL * (0.3 + r() * 0.4), 3);
+    } else if (i < 48) {
+      // Etikett (Dosen, Flaschen, Farbeimer): weißes Feld mit Farbband
+      const a = col(); g.fillStyle = '#f4f2ee'; g.fillRect(0, 0, CELL, CELL);
+      g.fillStyle = a; g.fillRect(0, 0, CELL, CELL * 0.22); g.fillRect(0, CELL * 0.78, CELL, CELL * 0.22);
+      g.beginPath(); g.arc(CELL / 2, CELL / 2, CELL * 0.16, 0, 7); g.fill();
+    } else if (i < 56) {
+      // Bilder: ruhige Landschaften (Himmel, Sonne, Hügel)
+      const sky = g.createLinearGradient(0, 0, 0, CELL);
+      const hue = Math.floor(r() * 360);
+      sky.addColorStop(0, `hsl(${hue},55%,78%)`); sky.addColorStop(1, `hsl(${(hue + 40) % 360},60%,88%)`);
+      g.fillStyle = sky; g.fillRect(0, 0, CELL, CELL);
+      g.fillStyle = `hsl(${(hue + 180) % 360},70%,92%)`; g.beginPath(); g.arc(CELL * (0.25 + r() * 0.5), CELL * 0.35, CELL * 0.12, 0, 7); g.fill();
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle = `hsl(${(hue + 100 + k * 12) % 360},${35 + k * 8}%,${55 - k * 12}%)`;
+        g.beginPath(); g.moveTo(0, CELL);
+        for (let x = 0; x <= CELL; x += 8) g.lineTo(x, CELL * (0.55 + k * 0.12) + Math.sin(x * 0.05 + k * 2 + r()) * 8);
+        g.lineTo(CELL, CELL); g.fill();
+      }
+    } else {
+      // Plakate mit kurzem Text
+      const a = col(); g.fillStyle = a; g.fillRect(0, 0, CELL, CELL);
+      g.fillStyle = '#ffffff'; g.fillRect(8, 8, CELL - 16, CELL - 16);
+      g.fillStyle = a; g.fillRect(8, CELL - 40, CELL - 16, 32);
+      g.fillStyle = '#1d2a24'; g.font = '600 19px Geist, ui-sans-serif, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const words = POSTERS[i - 56]!.split(' ');
+      const half = Math.ceil(words.length / 2);
+      g.fillText(words.slice(0, half).join(' '), CELL / 2, 40, CELL - 24); g.fillText(words.slice(half).join(' '), CELL / 2, 66, CELL - 24);
+    }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
 
 // ───────────────────────── Materialien ─────────────────────────
@@ -53,6 +113,7 @@ function materials(): Record<IP, THREE.Material> {
     warm: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd7a0, emissiveIntensity: 3.2, roughness: 1 }),
     cool: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xbfefff, emissiveIntensity: 2.2, roughness: 1 }),
     fire: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff7a2a, emissiveIntensity: 5, roughness: 1 }),
+    pack: filled(new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.55 }), 1),
   };
 }
 
@@ -66,6 +127,18 @@ class Kit {
   m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
   constructor(public rnd: () => number) {}
+  /** Teil mit einem Feld aus dem Bild-Atlas (Verpackung, Etikett, Bild, Plakat) */
+  pack(g: THREE.BufferGeometry, cell: number) {
+    const gg = g.index ? g.toNonIndexed() : g;
+    for (const n of Object.keys(gg.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') gg.deleteAttribute(n);
+    const uv = gg.attributes.uv as THREE.BufferAttribute;
+    const cx = cell % ATLAS_N, cy = Math.floor(cell / ATLAS_N), e = 0.04;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + e + uv.getX(i) * (1 - 2 * e)) / ATLAS_N, 1 - (cy + e + (1 - uv.getY(i)) * (1 - 2 * e)) / ATLAS_N);
+    gg.applyMatrix4(this.m);
+    let l = this.geo.get('pack'); if (!l) this.geo.set('pack', (l = []));
+    l.push(gg);
+  }
+  cell(range: readonly [number, number]) { return range[0] + Math.floor(this.rnd() * (range[1] - range[0])); }
   add(part: IP, g: THREE.BufferGeometry, hex?: number, jit = 0.04) {
     const gg = g.index ? g.toNonIndexed() : g;
     for (const n of Object.keys(gg.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'color') gg.deleteAttribute(n);
@@ -108,8 +181,11 @@ function goods(k: Kit, x0: number, x1: number, y: number, z: number, depth: numb
     const col = pick(pal, k.rnd), w = 0.08 + k.rnd() * 0.16, h = hMax * (0.45 + k.rnd() * 0.55), d = depth * (0.6 + k.rnd() * 0.4);
     const n = 1 + Math.floor(k.rnd() * 4);
     const round = k.rnd() < 0.25;
+    const printed = pal === PACK; // Supermarkt/Baumarkt: bedruckte Packungen aus dem Atlas
+    const cell = round ? k.cell(CELLS.label) : k.cell(CELLS.pack);
     for (let i = 0; i < n && x + w < x1; i++) {
-      k.add('paint', round ? cyl(w / 2, h, x + w / 2, y, z, 8) : box(w, h, d, x + w / 2, y, z), col, 0.03);
+      if (printed) k.pack(round ? cyl(w / 2, h, x + w / 2, y, z, 10) : box(w, h, d, x + w / 2, y, z), cell);
+      else k.add('paint', round ? cyl(w / 2, h, x + w / 2, y, z, 8) : box(w, h, d, x + w / 2, y, z), col, 0.03);
       x += w + 0.012;
     }
     x += 0.03;
@@ -119,6 +195,7 @@ function bottles(k: Kit, x0: number, x1: number, y: number, z: number, pal: numb
   for (let x = x0 + 0.05; x < x1 - 0.05; x += 0.1) {
     const col = pick(pal, k.rnd);
     k.add('gloss', cyl(0.036, 0.2, x, y, z, 8), col, 0.05);
+    k.pack(cyl(0.037, 0.08, x, y + 0.06, z, 8), k.cell(CELLS.label));
     k.add('gloss', cyl(0.014, 0.07, x, y + 0.2, z, 6, 0.012), col, 0.05);
   }
 }
@@ -202,9 +279,15 @@ function gondola(k: Kit, L: number) {
     k.add('metal', box(L - 0.04, 0.022, 0.44, 0, y, side * 0.24));
     goods(k, -L / 2 + 0.04, L / 2 - 0.04, y + 0.022, side * 0.24, 0.34, y < 0.2 ? 0.34 : 0.3);
   }
-  for (const s of [-1, 1]) k.add('gloss', box(0.04, 1.86, 0.97, s * L / 2, 0, 0), 0xffffff, 0.01);
+  for (const s of [-1, 1]) {
+    k.add('gloss', box(0.04, 1.86, 0.97, s * L / 2, 0, 0), 0xffffff, 0.01);
+    // Aufsteller am Regalkopf: Plakat + kleiner Warenstapel
+    k.pack(box(0.02, 0.7, 0.62, s * (L / 2 + 0.025), 1.0, 0), k.cell(CELLS.poster));
+    k.add('gloss', box(0.32, 0.5, 0.8, s * (L / 2 + 0.2), 0, 0), 0xf2f1ee, 0.01);
+    for (let i = 0; i < 6; i++) k.pack(box(0.13, 0.2, 0.13, s * (L / 2 + 0.2) + ((i % 2) - 0.5) * 0.15, 0.5, -0.3 + Math.floor(i / 2) * 0.3), k.cell(CELLS.pack));
+  }
   k.add('cool', box(L, 0.025, 0.05, 0, 1.84, 0));
-  k.solid(0, 0, L + 0.1, 1.0);
+  k.solid(0, 0, L + 0.6, 1.0);
 }
 function fridge(k: Kit, L: number) {
   // Kühlregal mit Glastüren: Front zeigt nach +z
@@ -287,6 +370,15 @@ function grocery(k: Kit, c: Ctx) {
     k.add('dark', cyl(0.004, 0.4, x - 0.5, c.H - 0.4, -1.2, 3)); k.add('dark', cyl(0.004, 0.4, x + 0.5, c.H - 0.4, -1.2, 3));
   }
   plant(k, -hw + 2.2, hd - 1.2, 1.3); plant(k, hw - 2.2, hd - 1.2, 1.3);
+  // Stapel Einkaufskörbe neben der Tür
+  for (let i = 0; i < 6; i++) {
+    const y = i * 0.07;
+    k.add('gloss', box(0.5, 0.05, 0.35, 2.0, y, hd - 1.0), 0x2a9d8f, 0.02);
+    for (const sz of [-1, 1]) k.add('gloss', box(0.5, 0.2, 0.02, 2.0, y, hd - 1.0 + sz * 0.17), 0x2a9d8f, 0.02);
+    for (const sx of [-1, 1]) k.add('gloss', box(0.02, 0.2, 0.35, 2.0 + sx * 0.24, y, hd - 1.0), 0x2a9d8f, 0.02);
+  }
+  k.add('dark', box(0.02, 0.18, 0.3, 2.0, 0.6, hd - 1.0));
+  k.solid(2.0, hd - 1.0, 0.6, 0.45);
 }
 
 function florist(k: Kit, c: Ctx) {
@@ -391,7 +483,6 @@ function bakery(k: Kit, c: Ctx) {
 
 function hardware(k: Kit, c: Ctx) {
   const { hw, hd } = c;
-  const PAINT = [0xe63946, 0x457b9d, 0xf1faee, 0xffb703, 0x2a9d8f, 0x264653, 0xe9c46a, 0x6a994e];
   // hohe Wandregale hinten mit Kartons und Farbeimern
   k.at(0, -hd + 0.45, 0, () => {
     const L = 10;
@@ -399,7 +490,7 @@ function hardware(k: Kit, c: Ctx) {
     for (const y of [0.1, 0.75, 1.4, 2.05]) {
       k.add('metal', box(L, 0.03, 0.7, 0, y, 0));
       if (y > 1) goods(k, -L / 2 + 0.1, L / 2 - 0.1, y + 0.03, 0, 0.55, 0.45, [0xc8a27a, 0xb8916a, 0xd9b48a, 0xe63946, 0x457b9d]);
-      else for (let x = -L / 2 + 0.2; x < L / 2 - 0.15; x += 0.26) k.add('gloss', cyl(0.11, 0.24, x, y + 0.03, (k.rnd() - 0.5) * 0.3, 14), pick(PAINT, k.rnd), 0.03);
+      else for (let x = -L / 2 + 0.2; x < L / 2 - 0.15; x += 0.26) { const zz = (k.rnd() - 0.5) * 0.3; k.pack(cyl(0.11, 0.24, x, y + 0.03, zz, 14), k.cell(CELLS.label)); k.add('metal', cyl(0.112, 0.012, x, y + 0.27, zz, 14)); }
     }
     k.solid(0, 0, L + 0.1, 0.8);
   });
@@ -446,7 +537,7 @@ function cafe(k: Kit, c: Ctx, name: string) {
     k.add('paint', box(L, 1.02, 0.7, 0, 0, 0), 0x9c6b43, 0.03);
     for (let i = 0; i < Math.floor(L / 0.18); i++) k.add('paint', box(0.06, 0.95, 0.02, -L / 2 + 0.1 + i * 0.18, 0.03, 0.36), 0x7a5232, 0.05);
     k.add('gloss', box(L + 0.1, 0.05, 0.78, 0, 1.02, 0), 0xf2f1ee, 0.01);
-    k.at(-0.6, 0, 0, () => {
+    k.at(-1.55, 0, 0, () => {
       k.add('metal', box(0.75, 0.45, 0.5, 0, 1.07, -0.05));
       k.add('dark', box(0.75, 0.05, 0.5, 0, 1.52, -0.05));
       for (const x of [-0.2, 0.2]) k.add('dark', box(0.06, 0.08, 0.14, x, 1.2, 0.24));
@@ -462,7 +553,12 @@ function cafe(k: Kit, c: Ctx, name: string) {
     k.solid(0, 0, L + 0.15, 0.85);
   });
   k.add('paint', box(L + 1, 0.04, 0.32, -0.4, 1.75, -hd + 0.26), 0x9c6b43, 0.03);
-  for (let i = 0; i < 9; i++) { const x = -0.4 - (L + 1) / 2 + 0.4 + i * ((L + 0.2) / 8); k.add('gloss', cyl(0.07, 0.2, x, 1.79, -hd + 0.26, 10), pick([0xf2f1ee, 0xe9c46a, 0x2a9d8f, 0x9c6b43], k.rnd), 0.04); }
+  for (const y of [1.75, 2.2 - 0.05]) if (y < 1.8) {
+    for (let x = -0.4 - (L + 1) / 2 + 0.25; x < -0.4 + (L + 1) / 2 - 0.2; x += 0.16 + k.rnd() * 0.1) {
+      if (k.rnd() < 0.55) k.pack(box(0.12, 0.2, 0.08, x, y + 0.04, -hd + 0.26), k.cell(CELLS.pack)); // Kaffeetüten
+      else { k.add('clear', cyl(0.05, 0.16, x, y + 0.04, -hd + 0.26, 10)); k.add('paint', cyl(0.045, 0.1, x, y + 0.04, -hd + 0.26, 10), pick([0x6f4518, 0x3b2416, 0xd9b48a, 0x2d6a4f], k.rnd), 0.05); k.add('paint', cyl(0.052, 0.02, x, y + 0.2, -hd + 0.26, 10), 0x9c6b43, 0.03); }
+    }
+  }
   hangBoard(k, board(name, ['Flat white|3.10', 'Oat cappuccino|3.40', 'Matcha latte|3.80', 'Banana bread|2.90', 'Avocado toast|6.50'], '#1f2421', '#eef2ec', '#cfe3c8'), -0.4, 2.35, -hd + 0.2, 1.5);
   c.staff.push([{ x: -1.0, z: cz - 0.8, dur: 14, face: 0, pose: 'work' }, { x: -0.6, z: cz - 0.85, dur: 6, face: Math.PI, pose: 'reach', look: [-0.6, 1.8, -hd + 0.3] }, { x: L / 2 - 1.2, z: cz - 0.8, dur: 8, face: 0, pose: 'work' }]);
   // Tische mit Stühlen, Pendelleuchten
@@ -512,9 +608,19 @@ function trattoria(k: Kit, c: Ctx) {
   const spots = c.spots;
   for (const z of [-0.2, 2.1]) for (const x of [-3.6, -0.8, 2.0]) {
     if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 2.0)) continue;
-    k.add('paint', box(0.86, 0.74, 0.86, x, 0.0, z), 0xfbfaf6, 0.01);
-    k.add('warm', cyl(0.02, 0.08, x, 0.76, z, 8));
-    k.add('gloss', cyl(0.12, 0.01, x - 0.22, 0.745, z, 16), 0xffffff, 0.01); k.add('gloss', cyl(0.12, 0.01, x + 0.22, 0.745, z, 16), 0xffffff, 0.01);
+    for (const [lx, lz] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]] as const) k.add('paint', box(0.05, 0.72, 0.05, x + lx, 0, z + lz), 0x6b4226, 0.03);
+    k.add('paint', box(1.0, 0.025, 1.0, x, 0.72, z), 0xfbfaf6, 0.01);
+    for (const [w2, d2, ox, oz] of [[1.0, 0.01, 0, 0.5], [1.0, 0.01, 0, -0.5], [0.01, 1.0, 0.5, 0], [0.01, 1.0, -0.5, 0]] as const) k.add('paint', box(w2, 0.24, d2, x + ox, 0.505, z + oz), 0xf6f3ec, 0.01);
+    k.add('warm', cyl(0.02, 0.08, x, 0.75, z, 8));
+    k.add('gloss', cyl(0.035, 0.02, x, 0.745, z, 10), 0xd9dde2, 0.02);
+    for (const sx of [-1, 1]) {
+      k.add('gloss', cyl(0.15, 0.012, x + sx * 0.27, 0.745, z, 20), 0xffffff, 0.01);
+      if (k.rnd() < 0.75) { k.add('paint', cyl(0.13, 0.012, x + sx * 0.27, 0.757, z, 20), 0xe9c46a, 0.05); k.add('paint', cyl(0.11, 0.006, x + sx * 0.27, 0.769, z, 20), 0xc1272d, 0.05); for (let i = 0; i < 5; i++) k.add('paint', ball(0.012, x + sx * 0.27 + (k.rnd() - 0.5) * 0.14, 0.776, z + (k.rnd() - 0.5) * 0.14, 0.5), pick([0x2d6a4f, 0xfefae0], k.rnd), 0.05); }
+      k.add('metal', box(0.012, 0.006, 0.18, x + sx * 0.45, 0.745, z));
+      k.add('metal', box(0.012, 0.006, 0.18, x + sx * 0.09, 0.745, z));
+      k.add('clear', cyl(0.035, 0.12, x + sx * 0.2, 0.745, z - sx * 0.25, 10));
+      k.add('paint', cyl(0.03, 0.05, x + sx * 0.2, 0.75, z - sx * 0.25, 10), 0x5c1a1b, 0.05);
+    }
     chair(k, x - 0.75, z, Math.PI / 2, 0x8b5a2b); k.seat(x - 0.71, z, Math.PI / 2);
     chair(k, x + 0.75, z, -Math.PI / 2, 0x8b5a2b); k.seat(x + 0.71, z, -Math.PI / 2);
     k.solid(x, z, 0.95, 0.95);
@@ -538,10 +644,10 @@ function scenarioTable(k: Kit, x: number, z: number, face: number) {
 
 // ───────────────────────── Aufbau ─────────────────────────
 const SCHEME: Record<RoomKind, { floor: number; wall: number; accent: number; lights: 'strip' | 'down' }> = {
-  grocery: { floor: 0xb9b4ab, wall: 0xf1efe9, accent: 0x7fae8a, lights: 'strip' },
-  florist: { floor: 0xb8b0a2, wall: 0xe8efe6, accent: 0x9cb89a, lights: 'down' },
+  grocery: { floor: 0x8e877c, wall: 0xf1efe9, accent: 0x7fae8a, lights: 'strip' },
+  florist: { floor: 0x9d9486, wall: 0xe8efe6, accent: 0x9cb89a, lights: 'down' },
   bakery: { floor: 0xb98a5e, wall: 0xf3eadc, accent: 0xc9744a, lights: 'down' },
-  hardware: { floor: 0xa9a59e, wall: 0xe7e5e0, accent: 0x3d5a80, lights: 'strip' },
+  hardware: { floor: 0x858077, wall: 0xe7e5e0, accent: 0x3d5a80, lights: 'strip' },
   cafe: { floor: 0xa87650, wall: 0xe6ece4, accent: 0x2f4a3d, lights: 'down' },
   trattoria: { floor: 0x9a6a46, wall: 0xf0dfc8, accent: 0xb5562e, lights: 'down' },
 };
@@ -618,6 +724,16 @@ export function createInteriors(): Interiors {
           k.add('paint', box(len + 0.06, H + 0.4, 0.18, 0, -0.4, 0), sc.wall, 0.01);
           k.add('paint', box(len + 0.06, 1.15, 0.2, 0, 0, 0), sc.accent, 0.015);
           k.add('paint', box(len + 0.06, 0.04, 0.22, 0, 1.15, 0), 0xc08a5a, 0.02);
+          // Bilder (Cafés, Restaurant, Bäckerei, Blumen) bzw. Plakate (Supermarkt, Baumarkt) an geraden Seitenwänden
+          const side = Math.abs(s.a[0] - s.b[0]) < 0.01 && Math.abs(Math.abs(s.a[0]) - hw) < 0.01;
+          if (side && len > 1.0 && k.rnd() < 0.8) {
+            const th = -Math.atan2(dz, dx), mx = (s.a[0] + s.b[0]) / 2, mz = (s.a[1] + s.b[1]) / 2;
+            const inward = Math.sin(th) * -mx + Math.cos(th) * -mz > 0 ? 1 : -1;
+            const shops = kind === 'grocery' || kind === 'hardware';
+            const w = shops ? 0.62 : 0.9, h = shops ? 0.9 : 0.66, y0 = shops ? 1.45 : 1.55;
+            k.add('paint', box(w + 0.08, h + 0.08, 0.03, 0, y0 - 0.04, inward * 0.105), shops ? 0xffffff : 0x2a2420, 0.02);
+            k.pack(box(w, h, 0.01, 0, y0, inward * 0.125), k.cell(shops ? CELLS.poster : CELLS.art));
+          }
         }
         k.solid(0, 0, len + 0.04, s.glass ? 0.14 : 0.24);
       });
