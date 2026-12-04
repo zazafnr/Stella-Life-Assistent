@@ -7,6 +7,7 @@ import { fieldTextures, ground } from './terrain';
 import { bedPoints, BLVD_TREES } from './streets';
 import { STREET_TREES } from './trees';
 import { PATHS, BUILDINGS, SPOTS, surfaceAt, LAKE } from './layout';
+import { PLAZA_ITEMS, ISLAND_R } from './plazas';
 
 /** Teile: 0 Stiel, 1 Blütenblatt, 2 Mitte, 3 Ähre */
 function flowerGeometry(): THREE.InstancedBufferGeometry {
@@ -80,7 +81,7 @@ function material(mode: 'meadow' | 'bed', uniforms: Record<string, THREE.IUnifor
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aOff; attribute float aPart;
-        uniform float uTime, uSide; uniform vec3 uCam; uniform sampler2D uH, uE; uniform vec4 uExt;
+        uniform float uTime, uSide; uniform vec3 uCam; uniform sampler2D uH, uE, uM; uniform vec4 uExt;
         varying vec3 vCol; varying float vPart;
         const vec4 SPEC[${SPECIES.length}] = vec4[](${spec});
         const vec3 PET[${SPECIES.length}] = vec3[](${pet});
@@ -93,7 +94,7 @@ function material(mode: 'meadow' | 'bed', uniforms: Record<string, THREE.IUnifor
         vec4 eco = texture2D(uE, muv);
         float dist = length(base - uCam.xz);
         float fade = 1.0 - smoothstep(uSide*0.3, uSide*0.5, dist);
-        float keep = step(aOff.z, eco.g * fade * 1.5);
+        float keep = step(aOff.z, eco.g * fade * 1.5) * step(0.6, texture2D(uM, muv).a); // nicht auf Pflaster
         // Arten wachsen in Flecken: je 4-m-Zelle zwei Arten, Klee im Rasen
         vec2 cell = floor(base / 4.0);
         float pickA = fh(cell), pickB = fh(cell + 7.1);
@@ -142,7 +143,7 @@ function material(mode: 'meadow' | 'bed', uniforms: Record<string, THREE.IUnifor
       // Blüten leuchten im Gegenlicht etwas
       .replace('#include <opaque_fragment>', 'outgoingLight += vCol * (vPart > 0.5 ? 0.16 : 0.04);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `flowers-${mode}-v2`;
+  m.customProgramCacheKey = () => `flowers-${mode}-v3`;
   return m;
 }
 
@@ -151,8 +152,8 @@ export interface Flowers { group: THREE.Group; update(t: number, cam: THREE.Vect
 export function createFlowers(f: Fields, count: number, radius: number): Flowers {
   const group = new THREE.Group();
   group.name = 'flowers';
-  const { hTex, eTex, ext } = fieldTextures(f);
-  const uniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSide: { value: radius * 2 }, uH: { value: hTex }, uE: { value: eTex }, uExt: { value: ext } };
+  const { hTex, eTex, mTex, ext } = fieldTextures(f);
+  const uniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSide: { value: radius * 2 }, uH: { value: hTex }, uE: { value: eTex }, uM: { value: mTex }, uExt: { value: ext } };
 
   // Wiese: Fenster um den Spieler (wie das Gras)
   {
@@ -193,6 +194,25 @@ export function createFlowers(f: Fields, count: number, radius: number): Flowers
         const a = rnd() * Math.PI * 2, r = 0.5 + Math.sqrt(rnd()) * 1.25;
         const x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r;
         add(x, ground(t.x, t.z) + 0.43, z, k % 3 === 0 ? 12 + (k % 2) : drift(x * 2, z * 2, [6, 7, 9, 11, 8]));
+      }
+    }
+    // Plätze: Baum-Inseln (Erde auf 42 cm), Pflanzkübel (58 cm), Kübel bei den Liegestühlen (68 cm)
+    for (const it of PLAZA_ITEMS) {
+      const y0 = ground(it.x, it.z);
+      if (it.kind === 'island') for (let k = 0; k < 300; k++) {
+        const a = rnd() * Math.PI * 2, r = 0.45 + Math.sqrt(rnd()) * (ISLAND_R - 0.6);
+        const x = it.x + Math.cos(a) * r, z = it.z + Math.sin(a) * r;
+        add(x, y0 + 0.42, z, k % 4 === 0 ? 12 + (k % 2) : drift(x * 1.5 + it.seed, z * 1.5, [6, 7, 9, 10, 11, 8]));
+      }
+      if (it.kind === 'planter') for (let k = 0; k < 160; k++) {
+        const a = (rnd() - 0.5) * 4.1, b = (rnd() - 0.5) * 1.0;
+        const x = it.x + Math.cos(it.rot) * a + Math.sin(it.rot) * b, z = it.z - Math.sin(it.rot) * a + Math.cos(it.rot) * b;
+        add(x, y0 + 0.58, z, k % 3 === 0 ? 12 + (k % 2) : drift(x, z, [8, 9, 11, 10]));
+      }
+      if (it.kind === 'lounge') for (let k = 0; k < 40; k++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.36;
+        const cx = it.x - Math.sin(it.rot) * 1.4, cz = it.z - Math.cos(it.rot) * 1.4;
+        add(cx + Math.cos(a) * r, y0 + 0.68, cz + Math.sin(a) * r, k % 3 === 0 ? 13 : 9);
       }
     }
     // Vorgärten: Beet vor jedem Haus

@@ -195,7 +195,9 @@ function streetMaterial(info: StreetInfo): THREE.MeshStandardMaterial {
             float shaft = (1.0 - smoothstep(0.06 - aa, 0.06 + aa, abs(bu))) * band(bv, -1.0, 0.25, aa);
             float head = step(0.25, bv) * step(bv, 0.95) * (1.0 - smoothstep((0.95 - bv) * 0.55 - aa, (0.95 - bv) * 0.55 + aa, abs(bu)));
             paint = max(paint, max(shaft, head));
-            paint = max(paint, zebra * step(0.5, fract(u / 1.0 + 0.25)));
+            // Radfurt am Zebrastreifen: rot weiter, Ränder als weiße Blöcke
+            float furt = band(dc, 2.05, 2.3, aa) * step(0.5, fract(au / 0.5));
+            paint = max(paint, furt);
             c = mix(c, vec3(0.8, 0.79, 0.76), paint);
             stCol = c; stRough = mix(0.7, 0.5, paint);
           } else if (z < 3.5) {
@@ -225,13 +227,13 @@ function streetMaterial(info: StreetInfo): THREE.MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = stRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += stEmis;');
   };
-  m.customProgramCacheKey = () => 'street-v2';
+  m.customProgramCacheKey = () => 'street-v3';
   return m;
 }
 
 // ── Stadtmöbel ──
-type Mat = 'white' | 'metal' | 'dark' | 'wood' | 'cool' | 'warm' | 'orange';
-function furnitureMaterials(): Record<Mat, THREE.Material> {
+export type Mat = 'white' | 'metal' | 'dark' | 'wood' | 'cool' | 'warm' | 'orange';
+export function furnitureMaterials(): Record<Mat, THREE.Material> {
   return {
     white: new THREE.MeshStandardMaterial({ color: 0xeeede9, roughness: 0.35, metalness: 0.05 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.2 }),
@@ -242,10 +244,10 @@ function furnitureMaterials(): Record<Mat, THREE.Material> {
     orange: new THREE.MeshStandardMaterial({ color: 0xe8743a, roughness: 0.5 }),
   };
 }
-type Kit = Record<Mat, THREE.BufferGeometry[]>;
-const newKit = (): Kit => ({ white: [], metal: [], dark: [], wood: [], cool: [], warm: [], orange: [] });
-const cyl = (r0: number, r1: number, h: number, seg = 12) => new THREE.CylinderGeometry(r0, r1, h, seg);
-const bx = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+export type Kit = Record<Mat, THREE.BufferGeometry[]>;
+export const newKit = (): Kit => ({ white: [], metal: [], dark: [], wood: [], cool: [], warm: [], orange: [] });
+export const cyl = (r0: number, r1: number, h: number, seg = 12) => new THREE.CylinderGeometry(r0, r1, h, seg);
+export const bx = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
 /** E-Scooter: Trittbrett, zwei Räder, Lenkstange mit Lenker (vorn = +z), Lichtleiste unter dem Brett */
 export function scooterKit(k: Kit, m: THREE.Matrix4) {
@@ -260,7 +262,7 @@ export function scooterKit(k: Kit, m: THREE.Matrix4) {
   add('white', bx(0.05, 0.03, 0.02).translate(0, 0.98, 0.54));
 }
 
-function merged(kit: Kit, mats: Record<Mat, THREE.Material>, group: THREE.Group, shadows = true) {
+export function merged(kit: Kit, mats: Record<Mat, THREE.Material>, group: THREE.Group, shadows = true) {
   for (const key of Object.keys(kit) as Mat[]) {
     if (!kit[key].length) continue;
     const g = mergeGeometries(kit[key].map((x) => (x.index ? x.toNonIndexed() : x)).map((x) => { for (const n of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(n)) x.deleteAttribute(n); return x; }), false);

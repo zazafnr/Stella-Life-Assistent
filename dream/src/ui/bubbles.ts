@@ -55,7 +55,9 @@ export class Bubble {
     this.el.style.visibility = visible ? 'visible' : 'hidden';
     if (!visible) return;
     const s = Math.max(0.55, Math.min(1.05, 5.5 / dist));
-    const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    // im Bild halten: oben nicht abschneiden, seitlich Rand lassen
+    const bw = this.el.offsetWidth * s, bh = this.el.offsetHeight * s;
+    const x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, (v.x * 0.5 + 0.5) * w)), y = Math.max(bh + 10, (-v.y * 0.5 + 0.5) * h);
     this.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%) scale(${s.toFixed(3)})`;
     this.el.style.zIndex = String(1000 - Math.round(dist * 10));
   }

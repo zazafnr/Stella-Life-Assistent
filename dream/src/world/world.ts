@@ -21,6 +21,8 @@ import { LAKE, PATHS, PLAZAS, SPOTS, BUILDINGS } from './layout';
 import { STREET_TREES } from './trees';
 import { FOUNTAIN, CHANNELS, BENCHES } from './buildings';
 import { Traffic } from './traffic';
+import { plazaSeats } from './plazas';
+import { ground } from './terrain';
 import { Birds } from './birds';
 import { createProps } from './props';
 import { PlayerBody } from '../engine/body';
@@ -136,6 +138,7 @@ export class World {
     this.o.player.dynamic.push(...[...this.director.persons.values()].map((p) => ({ x: p.root.position.x, z: p.root.position.z, r: 0.35 })));
     await this.loadExtras(loader);
     await this.traffic.load(this.o.base);
+    this.o.player.dynamic.push(...this.traffic.parkedColliders());
     onProgress(1);
   }
 
@@ -257,6 +260,8 @@ export class World {
         }
       }
     }
+    // Gäste auf den Plätzen: an Café-Tischen und am Rand der Baum-Inseln (jeder zweite Platz)
+    { let q = 0; for (const st of plazaSeats()) if (q++ % 2 === 0 && freeOf(st.x, st.z)) await add(st.x, st.z, st.face, true, -0.44); }
     for (const pl of PLAZAS) {
       for (let g = 0; g < 3; g++) {
         const a = g * 2.1 + pl.x * 0.01, r = 0.45 + (g % 2) * 0.3;
@@ -355,6 +360,7 @@ export class World {
       const h = dg.host.root;
       const side = new THREE.Vector3(Math.cos(dg.host.facing), 0, -Math.sin(dg.host.facing));
       dg.m.position.copy(h.position).addScaledVector(side, 0.9).add(new THREE.Vector3(Math.sin(dg.host.facing) * 0.6, Math.abs(Math.sin(dg.phase * 7)) * 0.02, Math.cos(dg.host.facing) * 0.6));
+      dg.m.position.y = ground(dg.m.position.x, dg.m.position.z) + Math.abs(Math.sin(dg.phase * 7)) * 0.02; // eigener Boden, nicht der des Halters
       dg.m.rotation.y = dg.host.facing + Math.PI / 2;
     }
     this.director.update(dt, 0, cam, camDir, this.o.ov.canvas.clientWidth || innerWidth, this.o.ov.canvas.clientHeight || innerHeight);
@@ -364,6 +370,7 @@ export class World {
     this.lake.update(this.t);
     this.interiors.update(cam, dt);
     this.traffic.update(dt, cam);
+    this.traffic.collide(this.o.player);
     this.o.streets.update(dt, cam);
     this.birds.update(dt, cam);
     this.audio.near.copy(cam);

@@ -293,13 +293,24 @@ export const rotZ = (x: number, z: number, a: number) => -x * Math.sin(a) + z * 
 export function smooth(a: number, b: number, x: number) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
 /** Gelände: sanfte Hügel, flach um Wege und Gebäude, Senke für den See. */
+function hill(x: number, z: number) { return Math.sin(x * 0.011) * Math.cos(z * 0.013) * 3.2 + Math.sin(x * 0.027 + 1.3) * Math.sin(z * 0.021 + 0.4) * 1.4 + Math.sin((x + z) * 0.05) * 0.35; }
+function rimAt(x: number, z: number) { const ex = Math.max(0, Math.abs(x) - 275) / 50, ez = Math.max(0, Math.abs(z) - 175) / 40; return (ex * ex + ez * ez) * 0.3; }
 export function heightAt(x: number, z: number): number {
-  const n = Math.sin(x * 0.011) * Math.cos(z * 0.013) * 3.2 + Math.sin(x * 0.027 + 1.3) * Math.sin(z * 0.021 + 0.4) * 1.4 + Math.sin((x + z) * 0.05) * 0.35;
-  // Ränder steigen an (natürliche Begrenzung)
-  const ex = Math.max(0, Math.abs(x) - 275) / 50, ez = Math.max(0, Math.abs(z) - 175) / 40;
-  const rim = (ex * ex + ez * ez) * 0.3; // nur leicht: draußen geht die Stadt weiter
+  const n = hill(x, z);
+  // Ränder steigen an (natürliche Begrenzung); nur leicht: draußen geht die Stadt weiter
+  const rim = rimAt(x, z);
   const pv = surfaceAt(x, z).flat;
   let h = n * (1 - pv * 0.85) + rim;
+  // Straßen quer waagrecht (Höhe der Mittellinie), sanfter Übergang ins Gelände – sonst kippt der Gehsteig und Figuren versinken
+  for (const st of STREETS) {
+    const W = PROFILE[st.kind].walk;
+    const pr = project(st.pts, x, z);
+    if (pr.dist > W + 7) continue;
+    const c = pointAt(st.pts, pr.along);
+    const hc = hill(c.x, c.z) * 0.15 + rimAt(c.x, c.z);
+    const k = 1 - smooth(W - 0.3, W + 7, pr.dist);
+    h = h * (1 - k) + hc * k;
+  }
   // See: ruhiges Becken. Wasserlinie genau am Ellipsenrand (ld = 1), sanfter Uferhang, Hügel erst weiter draußen
   const ld = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
   if (ld < 2.7) {

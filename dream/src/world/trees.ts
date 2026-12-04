@@ -5,6 +5,7 @@ import { Tree } from '@dgreenheck/ez-tree';
 import { surfaceAt, LAKE, BUILDINGS, OUTER, rotX, rotZ, BOUNDS, SPOTS, PATHS, PLAZAS, STARTS } from './layout';
 import { ground } from './terrain';
 import { BLVD_TREES, bedPoints } from './streets';
+import { PLAZA_ITEMS } from './plazas';
 import type { Collider } from '../engine/player';
 
 /**
@@ -64,9 +65,11 @@ function placements(): Place[] {
   const out: Place[] = [];
   { const r0 = rng(7); for (const t of STREET_TREES) out.push({ x: t.x, z: t.z, v: r0() < 0.5 ? V.oakM : V.ashM, s: r0() * 0.5, r: r0() * Math.PI * 2 }); }
   { const r0 = rng(17); BLVD_TREES.forEach((t, i) => out.push({ x: t.x, z: t.z, v: t.x < 0 ? V.ashM : (i % 5 === 2 ? V.cherry : V.oakM), s: 0.2 + r0() * 0.4, r: r0() * Math.PI * 2 })); }
+  { const r0 = rng(23); for (const it of PLAZA_ITEMS) if (it.kind === 'island') out.push({ x: it.x, z: it.z, v: [V.oakM, V.ashM, V.cherry, V.maple, V.birch][it.seed % 5]!, s: 0.2 + r0() * 0.5, r: r0() * Math.PI * 2 }); }
   const r = rng(99);
   const ok = (x: number, z: number, minGap = 52, minPaved = 0.05) => {
-    if (surfaceAt(x, z).paved > minPaved) return false;
+    const sf = surfaceAt(x, z);
+    if (sf.paved > minPaved || sf.edge < 2.5) return false; // kein Baum direkt am Pflaster (dafür gibt es Baum-Inseln mit Beet)
     if (Math.hypot((x - LAKE.x) / (LAKE.rx + 6), (z - LAKE.z) / (LAKE.rz + 6)) < 1) return false;
     for (const b of BUILDINGS) {
       const lx = rotX(x - b.x, z - b.z, -b.rot), lz = rotZ(x - b.x, z - b.z, -b.rot);
@@ -146,6 +149,8 @@ function placements(): Place[] {
     const a = r() * Math.PI * 2, d = 3 + r() * 4;
     bush(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, [V.bushDeep, V.bushLight, V.bushDeep, V.juniper]);
   }
+  // Büsche in den Pflanzkübeln der Plätze
+  for (const it of PLAZA_ITEMS) if (it.kind === 'planter') for (const a of [-1.3, 0.2, 1.5]) bush(it.x + Math.cos(it.rot) * a, it.z - Math.sin(it.rot) * a, [V.bushDeep, V.juniper, V.barberry, V.bushLight], true);
   // Ränder der Plätze (nicht vor den Gebäuden: dort ist gepflastert)
   for (const pl of PLAZAS) {
     for (let a = 0; a < Math.PI * 2; a += 9 / Math.max(pl.rx, pl.rz)) {

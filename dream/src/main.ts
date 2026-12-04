@@ -13,6 +13,7 @@ import { createWater } from './world/water';
 import { createTrees } from './world/trees';
 import { createBuildings } from './world/buildings';
 import { createStreets } from './world/streets';
+import { createPlazas } from './world/plazas';
 import { createSkyline } from './world/skyline';
 import { STARTS } from './world/layout';
 import { World } from './world/world';
@@ -73,7 +74,7 @@ export async function enter(opts: EnterOptions) {
   (terrain.material as THREE.MeshStandardMaterial).envMapIntensity = 0.38;
   gfx.scene.add(terrain);
   ov.setProgress(0.5);
-  const grass = createGrass(fields, 360_000, 33);
+  const grass = createGrass(fields, 240_000, 32);
   (grass.mesh.material as THREE.MeshStandardMaterial).envMap = gfx.scene.environment;
   (grass.mesh.material as THREE.MeshStandardMaterial).envMapIntensity = 0.45;
   gfx.scene.add(grass.mesh);
@@ -87,6 +88,8 @@ export async function enter(opts: EnterOptions) {
   gfx.scene.add(createBuildings());
   const streets = createStreets();
   gfx.scene.add(streets.group);
+  const plazas = createPlazas();
+  gfx.scene.add(plazas.group);
   gfx.scene.add(createSkyline());
   ov.setProgress(0.7);
 
@@ -94,13 +97,13 @@ export async function enter(opts: EnterOptions) {
   gfx.onQuality = (q) => {
     const size = q === 'high' ? 4096 : 2048;
     if (sky.sun.shadow.mapSize.x !== size) { sky.sun.shadow.mapSize.set(size, size); sky.sun.shadow.map?.dispose(); (sky.sun.shadow as { map: unknown }).map = null; }
-    (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 120_000 : q === 'medium' ? 220_000 : 360_000;
+    (grass.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 80_000 : q === 'medium' ? 150_000 : 240_000;
     ((flowers.group.children[0] as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = q === 'low' ? 10_000 : q === 'medium' ? 20_000 : 34_000;
   };
   if (/[?&]q=(low|medium|high)/.test(location.search)) gfx.setQuality(location.search.match(/[?&]q=(low|medium|high)/)![1] as 'low');
 
   const player = new Player(gfx.camera, ov.canvas);
-  player.dynamic.push(...trees.colliders, ...streets.colliders);
+  player.dynamic.push(...trees.colliders, ...streets.colliders, ...plazas.colliders);
   const start = STARTS[opts.district];
   player.pos.set(start.x, 0, start.z);
   player.yaw = start.yaw;

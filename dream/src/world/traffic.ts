@@ -6,8 +6,62 @@ import type { Audio } from '../engine/audio';
 import { SPOTS, AIR_LANES } from './layout';
 import { ground } from './terrain';
 import { mergeByMaterial } from './merge';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadLanes, STREET_INFO } from './streets';
 import { pointAt } from './layout';
+import { slab } from './arch';
+import type { Player } from '../engine/player';
+
+/** Fahrzeuge im Stil der Stadt (statt der alten Blender-Modelle): weißer, abgerundeter Körper, dunkles Glas, Lichtleisten, Schwebekufen */
+function vehicle(kind: 'van' | 'garbage'): THREE.Group {
+  const M = {
+    body: new THREE.MeshPhysicalMaterial({ color: kind === 'van' ? 0xf1f0ec : 0xe9ece8, roughness: 0.28, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.15 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x1a2430, roughness: 0.06, metalness: 0.6, clearcoat: 1, envMapIntensity: 1.6 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.5, metalness: 0.4 }),
+    accent: new THREE.MeshStandardMaterial({ color: kind === 'van' ? 0xe8743a : 0x3f9a62, roughness: 0.45 }),
+    glow: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x8ae9ff, emissiveIntensity: 3.2 }),
+    tail: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff3b3b, emissiveIntensity: 2.2 }),
+  };
+  const parts: Record<keyof typeof M, THREE.BufferGeometry[]> = { body: [], glass: [], dark: [], accent: [], glow: [], tail: [] };
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  if (kind === 'van') {
+    // Lieferwagen ~5 m: Kastenaufbau, schräge Frontscheibe, orangefarbenes Band, Schiebetür-Fuge
+    parts.body.push(slab(2.0, 5.0, 1.55, 0.5, 0.35, 0.25));
+    parts.body.push(slab(1.96, 3.4, 0.75, 0.45, 1.85, 0.25).translate(0, 0, -0.75));
+    parts.glass.push(slab(1.9, 1.5, 0.7, 0.42, 1.82, 0.2).translate(0, 0, 1.55));
+    parts.glass.push(box(2.02, 0.42, 1.1, 0, 2.15, 0.4));
+    parts.accent.push(box(2.03, 0.22, 3.6, 0, 1.25, -0.55));
+    parts.dark.push(box(2.03, 1.1, 0.03, 0, 1.25, 0.35));
+    parts.tail.push(box(1.7, 0.08, 0.04, 0, 1.6, -2.5));
+    parts.glow.push(box(1.6, 0.06, 0.04, 0, 1.05, 2.5));
+  } else {
+    // Müllauto ~6,5 m: Fahrerhaus vorn, grüner Wertstoffbehälter mit Rippen, Schüttung hinten
+    parts.body.push(slab(2.3, 2.0, 2.2, 0.5, 0.4, 0.25).translate(0, 0, 2.15));
+    parts.glass.push(slab(2.2, 1.2, 0.9, 0.42, 1.55, 0.2).translate(0, 0, 2.55));
+    parts.accent.push(slab(2.4, 4.3, 2.6, 0.55, 0.45, 0.25).translate(0, 0, -0.95));
+    for (let i = 0; i < 5; i++) parts.body.push(box(2.46, 2.3, 0.12, 0, 1.75, -2.6 + i * 0.8));
+    parts.dark.push(slab(2.2, 0.9, 1.6, 0.3, 0.6, 0.15).translate(0, 0, -3.4));
+    parts.glow.push(box(2.0, 0.06, 0.04, 0, 1.1, 3.16));
+    parts.tail.push(box(1.9, 0.08, 0.04, 0, 1.5, -3.86));
+    parts.body.push(box(2.0, 0.08, 0.5, 0, 3.08, 1.9));
+    parts.glow.push(box(0.6, 0.12, 0.3, 0, 3.15, 1.9)); // Rundumleuchte (gelb wirkt hier kalt-weiß)
+  }
+  // Schwebekufen mit Lichtleiste darunter
+  const len = kind === 'van' ? 4.2 : 5.6;
+  for (const x of [-0.8, 0.8]) { parts.dark.push(slab(0.42, len, 0.22, 0.2, 0.12, 0.08).translate(x, 0, 0)); parts.glow.push(box(0.3, 0.02, len - 0.4, x, 0.11, 0)); }
+  const g = new THREE.Group();
+  for (const k of Object.keys(parts) as (keyof typeof M)[]) {
+    if (!parts[k].length) continue;
+    const geos = parts[k].map((x) => { const y = x.index ? x.toNonIndexed() : x; for (const n of Object.keys(y.attributes)) if (!['position', 'normal', 'uv'].includes(n)) y.deleteAttribute(n); return y; });
+    const merged = mergeGeometries(geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, M[k]);
+    m.castShadow = k !== 'glow' && k !== 'tail'; m.receiveShadow = true;
+    g.add(m);
+  }
+  g.userData.len = kind === 'van' ? 5.0 : 7.8;
+  return g;
+}
 
 /** Fahrspur am Boden: Autos landen am Straßenanfang, schweben 55 cm über der Fahrbahn, heben am Ende ab und fliegen hoch über der Straße zurück */
 interface RoadLane { curve: THREE.CatmullRomCurve3; len: number; factor: number; }
@@ -136,9 +190,11 @@ export class Traffic {
     });
     // geparkte Fahrzeuge an den Szenario-Orten
     const park = (name: string, spot: string, dx: number, dz: number, rot: number, hover = 0.45) => {
-      const src = get(name); const sp = SPOTS[spot];
-      if (!src || !sp) return;
-      const o = prep(src);
+      const src = name === 'van' || name === 'garbagetruck' ? null : get(name); const sp = SPOTS[spot];
+      if (!sp) return;
+      const o = name === 'van' ? vehicle('van') : name === 'garbagetruck' ? vehicle('garbage') : src ? prep(src) : null;
+      if (!o) return;
+      if (name === 'van' || name === 'garbagetruck') hover = 0.08;
       o.position.set(sp.x + dx, ground(sp.x + dx, sp.z + dz) + hover, sp.z + dz);
       o.rotation.y = rot;
       o.userData.hover = hover;
@@ -156,7 +212,7 @@ export class Traffic {
         const x = p.x + p.nx * side * 1.35, z = p.z + p.nz * side * 1.35;
         o.position.set(x, ground(x, z) + 0.42, z);
         o.rotation.y = Math.atan2(p.dx * side, p.dz * side);
-        o.userData.hover = 0.42;
+        o.userData.hover = 0.42; o.userData.len = 4.6;
         this.scene.add(o); this.parked.push(o);
       }
     }
@@ -177,6 +233,41 @@ export class Traffic {
       o.connect(f); o2.connect(mix); f.connect(mix); mix.connect(g2); g2.connect(pn);
       o.start(); o2.start();
       this.hums.push({ pn, g: g2, car: null });
+    }
+  }
+
+  /** feste Hindernisse für den Spieler: geparkte Fahrzeuge als Kreise entlang der Längsachse */
+  parkedColliders(): { x: number; z: number; r: number }[] {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (const o of this.parked) {
+      const len = (o.userData.len as number) ?? 4.6, r = len > 6 ? 1.3 : 1.05;
+      const fx = Math.sin(o.rotation.y), fz = Math.cos(o.rotation.y);
+      for (let a = -len / 2 + r; a <= len / 2 - r + 0.01; a += r * 0.9) out.push({ x: o.position.x + fx * a, z: o.position.z + fz * a, r });
+    }
+    return out;
+  }
+
+  /** Spieler gegen fahrende Schwebeautos: nicht hindurchlaufen; wer angefahren wird, fliegt zur Seite */
+  collide(pl: Player) {
+    for (const car of this.cars) {
+      if (!car.road) continue;
+      const o = car.obj.position;
+      if (Math.abs(o.x - pl.pos.x) > 4 || Math.abs(o.z - pl.pos.z) > 4) continue;
+      if (o.y - pl.pos.y > 1.8) continue; // über einem hinweg
+      const fx = Math.sin(car.obj.rotation.y), fz = Math.cos(car.obj.rotation.y);
+      const dx = pl.pos.x - o.x, dz = pl.pos.z - o.z;
+      const along = dx * fx + dz * fz, side = dx * fz - dz * fx;
+      const HL = 2.4, HW = 1.05 + 0.38;
+      if (Math.abs(along) > HL + 0.38 || Math.abs(side) > HW) continue;
+      const sg = Math.sign(side) || 1;
+      const pushS = HW - Math.abs(side), pushA = HL + 0.38 - Math.abs(along);
+      if (pushS < pushA) { pl.pos.x += fz * sg * pushS; pl.pos.z -= fx * sg * pushS; }
+      else { const sa = Math.sign(along) || 1; pl.pos.x += fx * sa * pushA; pl.pos.z += fz * sa * pushA; }
+      if (car.speed > 1.5 && along > 0) {
+        // Stoß: zur Seite und etwas in Fahrtrichtung, kurz in die Luft
+        pl.vel.x += (fz * sg * 4.5 + fx * car.speed * 0.6); pl.vel.z += (-fx * sg * 4.5 + fz * car.speed * 0.6);
+        if (!pl.airborne) { pl.vy = 2.6; pl.airborne = true; }
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 // Bildschirm im Handy einer Figur: Stella-App (oder Telegram) als Canvas-Textur. Aus der Nähe lesbar.
 import * as THREE from 'three';
 
-type Msg = { from: 'me' | 'stella'; text: string; shown: number; card?: string; cardOn?: boolean };
+type Msg = { from: 'me' | 'stella'; text: string; shown: number; card?: string; cardOn?: boolean; voice?: boolean };
 
 const W = 384, H = 816;
 
@@ -15,6 +15,9 @@ export class PhoneScreen {
   mode: 'stella' | 'telegram' | 'calendar' | 'camera' | 'voice' = 'stella';
   dirty = true;
   owner = '';
+  /** Sprachnachricht: nächster gesprochener Satz landet als Sprachnachricht im Chat */
+  voiceNext = false;
+  recording = false;
 
   constructor() {
     this.canvas.width = W; this.canvas.height = H;
@@ -24,7 +27,8 @@ export class PhoneScreen {
     this.tex.anisotropy = 4;
   }
 
-  reset(mode: PhoneScreen['mode'] = 'stella') { this.msgs = []; this.typing = null; this.banner = null; this.mode = mode; this.dirty = true; }
+  reset(mode: PhoneScreen['mode'] = 'stella') { this.msgs = []; this.typing = null; this.banner = null; this.mode = mode; this.voiceNext = false; this.recording = false; this.dirty = true; }
+  voice(text: string) { this.msgs.push({ from: 'me', text, shown: 999, voice: true }); this.voiceNext = false; this.recording = false; this.dirty = true; }
   startTyping(text: string) { this.typing = { text, shown: 0 }; this.dirty = true; }
   /** gibt true zurück, wenn ein Zeichen dazukam (für Tippgeräusch) */
   typeStep(): boolean {
@@ -60,48 +64,90 @@ export class PhoneScreen {
     c.fillText(tg ? 'Stella · bot' : 'Stella', tg ? 60 : 76, 75);
     if (!tg) { c.font = '500 15px Geist, system-ui, sans-serif'; c.fillStyle = '#5B7190'; c.fillText('Your assistant', 76, 98); }
     if (this.mode === 'calendar') { this.calendar(c); return this.finish(); }
+    const first = (this.owner || '').split(' ')[0] || 'there';
+    const ink = tg ? '#111' : '#0F2A4A', muted = tg ? '#6b7a66' : '#5B7190';
+    // leerer Chat: Startseite der App (Begrüßung, heute, Wetter) bzw. Begrüßung des Bots – nie ein leerer Bildschirm
+    if (!this.msgs.length && !tg) {
+      c.fillStyle = muted; c.font = '500 24px Geist, system-ui, sans-serif'; c.fillText('Good morning,', 28, 168);
+      c.fillStyle = ink; c.font = '700 40px Geist, system-ui, sans-serif'; c.fillText(ellipsize(c, first, W - 56), 28, 214);
+      c.fillStyle = muted; c.font = '500 19px Geist, system-ui, sans-serif'; c.fillText('Thursday, 4 December', 28, 252);
+      const card = (y: number, h: number) => { c.save(); c.shadowColor = 'rgba(15,42,74,0.1)'; c.shadowBlur = 18; c.shadowOffsetY = 6; c.fillStyle = '#fff'; roundRect(c, 22, y, W - 44, h, 22); c.fill(); c.restore(); };
+      card(284, 196);
+      c.fillStyle = muted; c.font = '600 16px Geist, system-ui, sans-serif'; c.fillText('TODAY', 44, 318);
+      const rows: [string, string, string][] = [['10:00', 'Team call', '#1F6FEB'], ['13:30', 'Lunch with Sam', '#FF6FA8'], ['18:00', 'Gym', '#22a06b']];
+      rows.forEach(([t, what, col], k) => {
+        const y = 362 + k * 40;
+        c.fillStyle = col; c.beginPath(); c.arc(50, y - 7, 6, 0, Math.PI * 2); c.fill();
+        c.fillStyle = muted; c.font = '500 20px Geist, system-ui, sans-serif'; c.fillText(t, 68, y);
+        c.fillStyle = ink; c.font = '500 21px Geist, system-ui, sans-serif'; c.fillText(what, 140, y);
+      });
+      card(498, 92);
+      c.font = '600 40px Geist, system-ui, sans-serif'; c.fillStyle = '#f5b301'; c.fillText('☀', 44, 548);
+      c.fillStyle = ink; c.font = '700 30px Geist, system-ui, sans-serif'; c.fillText('22°', 98, 548);
+      c.fillStyle = muted; c.font = '500 19px Geist, system-ui, sans-serif'; c.fillText('Sunny · no rain today', 162, 546);
+    }
+    const intro: Msg[] = tg && !this.msgs.length ? [{ from: 'stella', text: `Hi ${first}! I’m Stella. Ask me anything – plans, reminders, lists.`, shown: 999 }] : [];
     // Nachrichten von unten nach oben stapeln
     const items: { h: number; draw: (y: number) => void }[] = [];
-    const font = '400 22px Geist, system-ui, sans-serif';
+    const font = '400 27px Geist, system-ui, sans-serif';
     c.font = font;
-    for (const m of this.msgs) {
+    for (const m of [...intro, ...this.msgs]) {
       const words = m.text.split(/\s+/);
       const shownText = m.from === 'stella' ? words.slice(0, m.shown).join(' ') : m.text;
       if (m.from === 'stella' && m.shown === 0) continue;
-      const lines = wrap(c, shownText, 250);
-      const bh = lines.length * 30 + 28 + (m.card && m.cardOn ? 54 : 0);
+      c.font = m.voice ? 'italic 400 21px Geist, system-ui, sans-serif' : font;
+      const lines = wrap(c, shownText, 270);
+      const lh = m.voice ? 28 : 35;
+      const top = m.voice ? 64 : 0;
+      const bh = top + lines.length * lh + 26 + (m.card && m.cardOn ? 60 : 0);
       items.push({ h: bh + 14, draw: (y) => {
         const me = m.from === 'me';
-        const bw = Math.min(290, Math.max(...lines.map((l) => c.measureText(l).width)) + 34);
-        const x = me ? W - 22 - bw : 22;
+        c.font = m.voice ? 'italic 400 21px Geist, system-ui, sans-serif' : font;
+        const bw = Math.min(318, Math.max(m.voice ? 250 : 0, ...lines.map((l) => c.measureText(l).width)) + 36);
+        const x = me ? W - 20 - bw : 20;
         c.save();
         if (!tg) { c.shadowColor = me ? 'rgba(31,111,235,0.25)' : 'rgba(15,42,74,0.08)'; c.shadowBlur = 16; c.shadowOffsetY = 6; }
         c.fillStyle = me ? (tg ? '#effdde' : '#1F6FEB') : '#ffffff';
-        c.beginPath(); c.roundRect(x, y, bw, bh, me ? [22, 22, 6, 22] : [22, 22, 22, 6]); c.fill();
+        c.beginPath(); c.roundRect(x, y, bw, bh, me ? [24, 24, 6, 24] : [24, 24, 24, 6]); c.fill();
         c.restore();
-        if (!me && !tg) { c.strokeStyle = 'rgba(15,42,74,0.09)'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(x, y, bw, bh, [22, 22, 22, 6]); c.stroke(); }
-        c.fillStyle = me ? (tg ? '#1c2a12' : '#ffffff') : tg ? '#111' : '#0F2A4A';
-        c.font = font;
-        lines.forEach((l, k) => c.fillText(l, x + 17, y + 28 + k * 30));
+        if (!me && !tg) { c.strokeStyle = 'rgba(15,42,74,0.09)'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(x, y, bw, bh, [24, 24, 24, 6]); c.stroke(); }
+        const fg = me ? (tg ? '#1c2a12' : '#ffffff') : ink;
+        if (m.voice) {
+          // Sprachnachricht: Abspielknopf, Wellenform, Dauer; darunter die Abschrift
+          c.fillStyle = me ? 'rgba(255,255,255,0.22)' : '#E8F0FE'; c.beginPath(); c.arc(x + 38, y + 36, 20, 0, Math.PI * 2); c.fill();
+          c.fillStyle = fg; c.beginPath(); c.moveTo(x + 32, y + 26); c.lineTo(x + 47, y + 36); c.lineTo(x + 32, y + 46); c.fill();
+          for (let k = 0; k < 22; k++) { const hh = 6 + Math.abs(Math.sin(k * 1.7) * 18) * (0.5 + 0.5 * Math.sin(k * 0.6)); c.fillRect(x + 70 + k * 7, y + 36 - hh / 2, 4, hh); }
+          c.font = '500 17px Geist, system-ui, sans-serif'; c.fillText('0:04', x + bw - 52, y + 42);
+          c.globalAlpha = 0.85;
+        }
+        c.fillStyle = fg;
+        c.font = m.voice ? 'italic 400 21px Geist, system-ui, sans-serif' : font;
+        lines.forEach((l, k) => c.fillText(l, x + 18, y + top + 32 + k * lh));
+        c.globalAlpha = 1;
         if (m.card && m.cardOn) {
           c.fillStyle = tg ? '#e6f0fa' : '#E8F0FE';
-          roundRect(c, x + 12, y + bh - 58, bw - 24, 44, 12); c.fill();
-          c.fillStyle = tg ? '#28527a' : '#1F6FEB'; c.font = '600 17px Geist, system-ui, sans-serif';
-          c.fillText(ellipsize(c, '✓ ' + m.card, bw - 48), x + 24, y + bh - 36);
+          roundRect(c, x + 12, y + bh - 64, bw - 24, 50, 14); c.fill();
+          c.fillStyle = tg ? '#28527a' : '#1F6FEB'; c.font = '600 20px Geist, system-ui, sans-serif';
+          c.fillText(ellipsize(c, '✓ ' + m.card, bw - 48), x + 24, y + bh - 38);
         }
       } });
     }
     let y = H - 120;
-    // Eingabefeld: weiße Pille mit blauem Senden-Knopf
+    // Eingabefeld: weiße Pille mit blauem Senden-Knopf (bei Sprachnachricht: Aufnahme)
     c.save();
     if (!tg) { c.shadowColor = 'rgba(15,42,74,0.1)'; c.shadowBlur = 18; c.shadowOffsetY = 4; }
     c.fillStyle = '#fff';
-    roundRect(c, 18, H - 92, W - 36, 58, 29); c.fill();
+    roundRect(c, 18, H - 94, W - 36, 62, 31); c.fill();
     c.restore();
-    if (!tg) { c.fillStyle = '#1F6FEB'; c.beginPath(); c.arc(W - 49, H - 63, 21, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 49, H - 54); c.lineTo(W - 49, H - 72); c.moveTo(W - 57, H - 64); c.lineTo(W - 49, H - 72); c.lineTo(W - 41, H - 64); c.stroke(); }
-    c.font = '400 21px Geist, system-ui, sans-serif';
-    if (this.typing) {
-      c.fillStyle = tg ? '#111' : '#0F2A4A';
+    if (!tg) { c.fillStyle = '#1F6FEB'; c.beginPath(); c.arc(W - 50, H - 63, 22, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 50, H - 54); c.lineTo(W - 50, H - 72); c.moveTo(W - 58, H - 64); c.lineTo(W - 50, H - 72); c.lineTo(W - 42, H - 64); c.stroke(); }
+    c.font = '400 24px Geist, system-ui, sans-serif';
+    if (this.recording) {
+      const on = Math.floor(performance.now() / 500) % 2;
+      c.fillStyle = on ? '#e5484d' : '#f3a1a3'; c.beginPath(); c.arc(46, H - 63, 9, 0, Math.PI * 2); c.fill();
+      c.fillStyle = ink; c.fillText('Recording…', 66, H - 62);
+      this.dirty = true;
+    } else if (this.typing) {
+      c.fillStyle = ink;
       const t = this.typing.text.slice(0, this.typing.shown);
       c.fillText(ellipsize(c, t, W - 130, true) + (Math.floor(performance.now() / 400) % 2 ? '|' : ' '), 40, H - 62);
     } else { c.fillStyle = tg ? '#999' : '#8A9BB4'; c.fillText(tg ? 'Message' : 'Ask Stella…', 40, H - 62); }

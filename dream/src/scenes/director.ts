@@ -33,8 +33,8 @@ export class Director {
   constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private layer: HTMLElement, private audio: Audio, private stars: ShootingStars, private base: string) {
     if (!document.getElementById('dream-peek-style')) {
       const st = document.createElement('style'); st.id = 'dream-peek-style';
-      st.textContent = `#dream-root .d-peek{position:absolute;left:0;top:0;width:150px;height:319px;border-radius:24px;padding:6px;background:#c3c6cc;box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(255,255,255,.6);opacity:0;transition:opacity .35s;pointer-events:none;will-change:transform}
-#dream-root .d-peek canvas{width:100%;height:100%;border-radius:19px;display:block;background:#fff}
+      st.textContent = `#dream-root .d-peek{position:absolute;left:0;top:0;width:200px;height:425px;border-radius:30px;padding:7px;background:#c3c6cc;box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(255,255,255,.6);opacity:0;transition:opacity .35s;pointer-events:none;will-change:transform}
+#dream-root .d-peek canvas{width:100%;height:100%;border-radius:24px;display:block;background:#fff}
 #dream-root .d-peek::before{content:'';position:absolute;top:11px;left:50%;width:40px;height:10px;margin-left:-20px;border-radius:6px;background:#111;z-index:2}`;
       document.head.appendChild(st);
     }
@@ -89,13 +89,13 @@ export class Director {
       this.peek.appendChild(this.screens.get(best.id)!.canvas);
     }
     const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
-    const scale = Math.max(0.75, Math.min(1.15, 3.2 / Math.max(1, best.distToPlayer)));
+    const scale = Math.max(0.8, Math.min(1.1, 3.2 / Math.max(1, best.distToPlayer)));
     // seitlich neben den Körper (Pixel je Meter in dieser Entfernung), auf der Seite mit mehr Platz
     const pxm = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(0.5, wp.distanceTo(this.camera.position)));
     const off = 0.42 * pxm + 24;
     const right = sx < w * 0.62;
-    const x = right ? Math.min(w - 160 * scale, sx + off) : Math.max(10, sx - off - 150 * scale);
-    const y = Math.max(10, Math.min(h - 330 * scale, sy - 160 * scale));
+    const x = right ? Math.min(w - 210 * scale, sx + off) : Math.max(10, sx - off - 200 * scale);
+    const y = Math.max(10, Math.min(h - 440 * scale, sy - 210 * scale));
     this.peek.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(${scale.toFixed(3)})`;
     this.peek.style.transformOrigin = '0 0';
     this.peek.style.opacity = String(Math.max(0, Math.min(1, (6.5 - best.distToPlayer) / 1.5)));
@@ -201,7 +201,7 @@ export class Director {
     // passender Bildschirm je Person
     const screenOf = (id: string) => {
       let sc = this.screens.get(id);
-      if (!sc) { sc = new PhoneScreen(); this.screens.set(id, sc); }
+      if (!sc) { sc = new PhoneScreen(); this.screens.set(id, sc); sc.owner = castById.get(id)?.name ?? ''; }
       const p = g.people.get(id);
       if (p) { p.setPhone(true); if (p.phone) (p.phone.screen.material as THREE.MeshBasicMaterial).map = sc.tex, ((p.phone.screen.material as THREE.MeshBasicMaterial).color.set(0xffffff)), ((p.phone.screen.material as THREE.MeshBasicMaterial).needsUpdate = true); }
       return sc;
@@ -240,7 +240,7 @@ export class Director {
         case 'phone-out': screenOf(l.who); await sleep(900); break;
         case 'phone-away': p?.setPhone(false); break;
         case 'push': { const sc = screenOf(l.who); const next = s.lines.slice(i).find((x) => 'stella' in x) as { stella: string } | undefined; if (next) sc.push(next.stella); this.audio.chime(at); await sleep(1300); break; }
-        case 'voice-note': screenOf(l.who); await sleep(500); break;
+        case 'voice-note': { const sc = screenOf(l.who); sc.voiceNext = true; sc.recording = true; sc.dirty = true; await sleep(500); break; }
         case 'photo': screenOf(l.who); this.audio.tap(at); await sleep(300); this.audio.tap(at); await sleep(900); break;
         case 'drag': screenOf(l.who).reset('calendar'); await sleep(2600); break;
         case 'telegram': screenOf(l.who).reset('telegram'); await sleep(700); break;
@@ -263,6 +263,8 @@ export class Director {
     }
     const kind = 'stella' in l ? 'stella' : 'think' in l ? 'think' : 'say';
     const text = 'stella' in l ? l.stella : 'think' in l ? l.think : l.say;
+    // gesprochene Sprachnachricht erscheint im Chat
+    { const sc = this.screens.get(who); if (kind === 'say' && sc?.voiceNext) sc.voice(text.replace(/^Stella,\s*/i, '')); }
     const anchor = p?.head ?? new THREE.Object3D();
     const buf = vl ? await this.audio.load(`${this.base}/voices/${vl.f}`) : null;
     const words = text.split(/\s+/);

@@ -153,6 +153,10 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           vec3 tintG = mix(lawn, field, eco.r);
           tintG = mix(tintG, vec3(0.17,0.4,0.17), eco.b*0.7);
           grass *= tintG;
+          // dichter Rasen von oben: überwiegend sattes Grün (die Bodentextur ist zu oliv/braun), Textur nur noch als Struktur
+          float gl = dot(grass, vec3(0.333));
+          vec3 sward = mix(vec3(0.075, 0.17, 0.035), vec3(0.1, 0.2, 0.04), eco.r) * (0.75 + 1.4 * gl) * (0.9 + 0.2 * patchy);
+          grass = mix(grass, sward, 0.7);
           vec3 gnor = normalize(mix(texture2D(gN,g1).xyz, texture2D(gN,g2).xyz, 0.5)*2.0-1.0);
           vec3 dirt = texture2D(dD, vW.xz/3.0).rgb;
           // heller warmer Sand, zum Wasser hin nass und dunkler
@@ -188,7 +192,7 @@ export async function createTerrain(f: Fields, tex: (name: string, srgb?: boolea
           normal = nw;
         }`);
   };
-  mat.customProgramCacheKey = () => 'terrain-v4';
+  mat.customProgramCacheKey = () => 'terrain-v5';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
