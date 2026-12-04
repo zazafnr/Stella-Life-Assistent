@@ -95,5 +95,7 @@
   "theo": {"base": "h-lukas-v4", "skin": null, "scale": 1.0, "build": "average"},
   "odile": {"base": "h-sofia-v4", "skin": null, "scale": 1.0, "build": "average"},
   "ali": {"base": "h-tayo-v4", "skin": null, "scale": 1.0, "build": "average"},
-  "ruby": {"base": "h-mei-v4", "skin": null, "scale": 1.0, "build": "average"}
+  "ruby": {"base": "h-mei-v4", "skin": null, "scale": 1.0, "build": "average"},
+  "teodor": {"base": "m-tomasz-v2", "skin": null, "scale": 1.0, "build": "average"},
+  "nora": {"base": "h-sofia-v4", "skin": null, "scale": 1.0, "build": "average"}
 }

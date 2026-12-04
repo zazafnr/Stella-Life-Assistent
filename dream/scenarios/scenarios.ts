@@ -1,4 +1,4 @@
-// Die 56 Szenarien der Traumwelt. Jede Zeile wird vorab vertont (tools/voices.mjs) und Wort für Wort eingeblendet.
+// Die 47 Szenarien der Traumwelt (Nummern mit Lücken: schwache Szenen wurden im Dez. 2026 gestrichen). Jede Zeile wird vorab vertont (tools/voices.mjs) und Wort für Wort eingeblendet.
 // say = laut gesprochen · think = Gedanke (Gedankenblase, leise Innenstimme) · type = tippt ins Handy (Bildschirm, Tippgeräusch)
 // stella = Stellas Antwort (immer dieselbe Stimme, Sternschnuppe, Stella-Blase) · act = Handlung ohne Text.
 
@@ -43,13 +43,6 @@ export const SCENARIOS: Scenario[] = [
     { think: 'Pancakes tonight, then.', who: 'devin' },
   ], { pose: 'walk' }),
 
-  S(2, 'tick-off', 'life', 'market', 'freshday-aisle', 'shop', 'Tick items off the list', ['amara'], [
-    { think: 'Milk… got it.', who: 'amara' },
-    { type: 'got the milk', who: 'amara' },
-    { stella: 'Ticked off. Still on your list: bread and basil.', to: 'amara', card: 'Shopping · bread · basil' },
-    { say: 'Basil. Of course I forgot the basil.', who: 'amara' },
-  ], { pose: 'sit' }),
-
   S(3, 'anniversary', 'life', 'market', 'florist-front', 'street', 'Timed reminder + shops near you', ['marco', 'jun'], [
     { say: 'You know Friday is our anniversary, right?', who: 'jun' },
     { say: 'Of course I know. I absolutely knew that.', who: 'marco' },
@@ -73,13 +66,6 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Ah, perfect. Gracias, Stella.', who: 'rosa' },
   ], { pose: 'sit', after: 'dentist' }),
 
-  S(6, 'undo', 'life', 'skyport', 'skybus-stop', 'plaza', 'Undo (7 days)', ['kwame'], [
-    { think: 'No, no, no. I just deleted my whole gym session.', who: 'kwame' },
-    { type: 'undo that', who: 'kwame' },
-    { stella: 'Restored. Your gym session is back on Wednesday at seven.', to: 'kwame', card: 'Wed 19:00 · Gym' },
-    { think: 'Okay. Breathe.', who: 'kwame' },
-  ]),
-
   S(7, 'briefing', 'life', 'market', 'cafe-terrace', 'cafe', 'Morning briefing', ['lena'], [
     { act: 'sip', who: 'lena' },
     { think: 'Let’s see what today looks like.', who: 'lena' },
@@ -102,12 +88,6 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Yes. Please. Saturday.', who: 'ben' },
   ]),
 
-  S(10, 'inbox-clean', 'life', 'market', 'cafe-window', 'cafe', 'Newsletters and spam go to the trash', ['sofia'], [
-    { think: 'My inbox used to be pure chaos…', who: 'sofia' },
-    { stella: 'Morning, Sofia. I moved fourteen newsletters to the trash. Nothing is deleted for good — you can restore any of them.', to: 'sofia', card: 'Mail · 14 to trash · 2 important' },
-    { think: 'Two important ones. That I can handle.', who: 'sofia' },
-  ], { pose: 'sit' }),
-
   S(11, 'draft-send', 'life', 'skyport', 'fountain', 'plaza', 'Reply drafts, sent only after “Send”', ['okafor', 'ada'], [
     { say: 'I can’t make the appointment at the city office on Tuesday.', who: 'okafor' },
     { say: 'Mum. Just tell Stella.', who: 'ada' },
@@ -116,12 +96,6 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Send.', who: 'okafor' },
     { stella: 'Sent. I’ll let you know when they reply.', to: 'okafor' },
     { say: 'See? Easy.', who: 'ada' },
-  ]),
-
-  S(12, 'deadline-mail', 'life', 'homes', 'garden-hiro', 'garden', 'Deadlines from mail into the planner', ['hiro'], [
-    { act: 'push', who: 'hiro' },
-    { stella: 'Your insurance needs the signed form by the twelfth. I put it in your planner for Thursday.', to: 'hiro', card: 'Thu · Send insurance form' },
-    { think: 'Good. Then the roses can have my afternoon.', who: 'hiro' },
   ]),
 
   S(13, 'restaurant', 'life', 'market', 'market-square', 'street', 'Restaurant search with booking links', ['gio', 'tess', 'malik', 'yuna'], [
@@ -133,44 +107,11 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Sole! I love that place.', who: 'yuna' },
   ]),
 
-  S(14, 'never-books', 'life', 'market', 'market-square', 'street', 'Stella never books or pays for you', ['malik', 'tess'], [
-    { say: 'Can’t she just book it for us?', who: 'malik' },
-    { type: 'can you just book it?', who: 'tess' },
-    { stella: 'I never book or pay for you — but the booking link is ready. It’s two taps.', to: 'tess' },
-    { say: 'Fair. Two taps I can do.', who: 'malik' },
-  ], { after: 'restaurant' }),
-
-  S(15, 'in-stock', 'life', 'market', 'hardware-door', 'shop', 'Availability with a cited source', ['tomasz'], [
-    { think: 'Do they even have the drill, or am I walking in for nothing?', who: 'tomasz' },
-    { type: 'does the hardware store have the cordless drill?', who: 'tomasz' },
-    { stella: 'Their website says it’s in stock today. Source: the store’s product page.', to: 'tomasz', card: 'In stock · source: store website' },
-    { think: 'Then we’re in business.', who: 'tomasz' },
-  ]),
-
-  S(16, 'run-goal', 'life', 'park', 'jogging-path', 'lake', 'Weekly goals without streaks', ['aisha'], [
-    { say: 'Phew…', who: 'aisha' },
-    { type: 'ran 5k today', who: 'aisha' },
-    { stella: 'Nice run! That’s two of three this week.', to: 'aisha', card: 'Run 3× a week · 2 of 3' },
-    { think: 'One more on Sunday. Easy pace.', who: 'aisha' },
-  ], { pose: 'jog' }),
-
   S(17, 'guitar', 'life', 'park', 'willow-lawn', 'park', 'Gentle nudge for a stale goal', ['liam'], [
     { act: 'push', who: 'liam' },
     { stella: 'You haven’t played guitar in two weeks. Want a quiet slot this weekend? No pressure.', to: 'liam', card: 'Sat 16:00 · Guitar? ' },
     { think: 'Two weeks already… yeah. Saturday sounds nice.', who: 'liam' },
   ], { pose: 'sit' }),
-
-  S(18, 'water-plants', 'life', 'homes', 'garden-grace', 'garden', 'Recurring tasks', ['grace'], [
-    { think: 'The basil looks thirsty again.', who: 'grace' },
-    { type: 'water the plants every Monday and Thursday', who: 'grace' },
-    { stella: 'Set — every Monday and Thursday at six in the evening.', to: 'grace', card: 'Mon · Thu 18:00 · Water plants' },
-  ]),
-
-  S(19, 'rent', 'life', 'homes', 'porch-mateo', 'garden', 'Monthly reminders', ['mateo'], [
-    { think: 'Last month I almost forgot the rent. Never again.', who: 'mateo' },
-    { type: 'remind me about rent on the 1st every month', who: 'mateo' },
-    { stella: 'I’ll remind you on the first of every month at nine.', to: 'mateo', card: 'Monthly · 1st · Rent' },
-  ], { pose: 'lean' }),
 
   S(20, 'plan-week', 'life', 'park', 'playground', 'park', '“Plan my week” into free slots', ['daniel', 'max'], [
     { say: 'Dad, can we go to the lake on Saturday?', who: 'max' },
@@ -188,33 +129,6 @@ export const SCENARIOS: Scenario[] = [
     { stella: 'Got it. I’ll keep that in mind when you plan her birthday.', to: 'nia', card: 'Remembered · Maya: nut allergy' },
   ], { pose: 'sit' }),
 
-  S(22, 'what-stella-knows', 'life', 'park', 'lake-bench', 'lake', '“What Stella knows about you”', ['elias'], [
-    { think: 'I wonder what she actually knows about me.', who: 'elias' },
-    { type: 'what do you know about me?', who: 'elias' },
-    { stella: 'You run on Tuesdays, you prefer mornings for focused work, your sister is Linnea, and you’d like to read more. You can change or delete any of it.', to: 'elias', card: 'What Stella knows · 4 facts · Edit' },
-  ], { pose: 'sit' }),
-
-  S(23, 'forget', 'life', 'park', 'lake-bench', 'lake', '“Forget that”', ['elias'], [
-    { think: 'That old address shouldn’t be in there anymore.', who: 'elias' },
-    { type: 'forget my old address', who: 'elias' },
-    { stella: 'Forgotten.', to: 'elias' },
-    { think: 'Good.', who: 'elias' },
-  ], { pose: 'sit', after: 'what-stella-knows' }),
-
-  S(24, 'picnic-weather', 'life', 'park', 'meadow-south', 'park', 'Weather', ['kenji', 'hana'], [
-    { say: 'Grandpa, is it going to rain on our picnic?', who: 'hana' },
-    { say: 'Let us ask.', who: 'kenji' },
-    { type: 'will it rain this afternoon?', who: 'kenji' },
-    { stella: 'Sunshine until six, and a light breeze. Perfect picnic weather.', to: 'kenji', card: '☀ 24° · no rain until 18:00' },
-    { say: 'Perfect picnic weather!', who: 'hana' },
-  ]),
-
-  S(25, 'news', 'life', 'skyport', 'skybus-cabin', 'bus', 'Daily news', ['fatima'], [
-    { think: 'Ten minutes to the office. What’s happening in the world?', who: 'fatima' },
-    { type: 'what’s going on in the world?', who: 'fatima' },
-    { stella: 'Here are your three stories for today: the new tidal power plant opened on the coast, the city is planting ten thousand more trees, and the women’s football final is tonight.', to: 'fatima', card: 'Today’s news · 3 stories' },
-  ], { pose: 'sit' }),
-
   S(26, 'telegram', 'life', 'homes', 'garbage-truck', 'garbage', 'Stella on Telegram', ['bigjoe', 'carla'], [
     { act: 'hydraulics', who: 'bigjoe' },
     { say: 'Joe, are we on the early shift tomorrow?', who: 'carla' },
@@ -226,19 +140,6 @@ export const SCENARIOS: Scenario[] = [
     { act: 'laugh', who: 'bigjoe' },
   ]),
 
-  S(27, 'voice-note', 'life', 'homes', 'delivery-van', 'van', 'Voice messages', ['raj'], [
-    { act: 'voice-note', who: 'raj' },
-    { say: 'Stella, remind me to call the depot at four.', who: 'raj' },
-    { stella: 'Reminder set for four o’clock: call the depot.', to: 'raj', card: '16:00 · Call depot' },
-    { think: 'Three more parcels, then lunch.', who: 'raj' },
-  ]),
-
-  S(28, 'mail-stella', 'life', 'skyport', 'office-steps', 'plaza', 'Mail to stella@evolsior.com', ['chloe'], [
-    { think: 'I’ll just forward the invite to Stella.', who: 'chloe' },
-    { type: 'Fwd: Conference invite → stella@evolsior.com', who: 'chloe' },
-    { stella: 'Thanks, Chloe. I added the conference on March the third to your calendar, nine to five.', to: 'chloe', card: 'Mar 3 · Conference · 09–17' },
-  ]),
-
   S(29, 'health', 'life', 'park', 'lake-path', 'lake', 'Health summary (steps, sleep)', ['walter'], [
     { think: 'The doctor will ask again how I’m sleeping.', who: 'walter' },
     { type: 'how did I sleep this week?', who: 'walter' },
@@ -246,29 +147,10 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Ha. Not bad for eighty-one.', who: 'walter' },
   ], { pose: 'walk' }),
 
-  S(30, 'screen-time', 'life', 'park', 'bench-willow', 'park', 'Screen-time goals per app', ['zoe'], [
-    { think: 'I’m on that video app way too much…', who: 'zoe' },
-    { type: 'how was my screen time this week?', who: 'zoe' },
-    { stella: 'You stayed within your forty-five minute limit on five of seven days.', to: 'zoe', card: 'Screen time · 5 of 7 days within limit' },
-    { think: 'Five of seven. Okay, that’s actually fine.', who: 'zoe' },
-  ], { pose: 'sit' }),
-
-  S(31, 'calendar-drag', 'life', 'skyport', 'rooftop-terrace', 'rooftop', 'Calendar: drag to move', ['sam'], [
-    { think: 'The review clashes with lunch. Let’s just drag it.', who: 'sam' },
-    { act: 'drag', who: 'sam' },
-    { stella: 'Moved to one thirty. Your four o’clock stays free.', to: 'sam', card: 'Review 13:30 · 16:00 free' },
-  ], { pose: 'lean' }),
-
   S(32, 'quiet-night', 'life', 'homes', 'door-adaeze', 'garden', 'No pushes at night', ['adaeze'], [
     { think: 'Twelve hours. Please, let my phone stay quiet today.', who: 'adaeze' },
     { type: 'I’m sleeping until 3pm', who: 'adaeze' },
     { stella: 'Sleep well, Adaeze. No pushes until you’re up — everything waits in your briefing.', to: 'adaeze', card: 'Quiet until 15:00' },
-  ]),
-
-  S(33, 'permissions', 'life', 'skyport', 'fountain-east', 'plaza', 'Permissions: ask / notify / auto', ['lucas'], [
-    { think: 'I don’t want anything deleted without me knowing.', who: 'lucas' },
-    { type: 'always ask me before deleting anything', who: 'lucas' },
-    { stella: 'Okay. I’ll always ask you first before deleting anything.', to: 'lucas', card: 'Deleting · Ask first' },
   ]),
 
   S(34, 'flowers-now', 'life', 'market', 'florist-front', 'street', 'Reminder at the right time + shops nearby', ['marco'], [
@@ -284,12 +166,6 @@ export const SCENARIOS: Scenario[] = [
     { stella: 'Thursday at six in the school hall. It was in Mr. Gruber’s mail — it’s already in your calendar.', to: 'paul', card: 'Thu 18:00 · Parents’ evening' },
     { say: 'Thursday. Got it. Definitely.', who: 'paul' },
   ], { pose: 'sit' }),
-
-  S(36, 'overnight', 'life', 'skyport', 'skybus-stop-2', 'plaza', 'What Stella did overnight', ['yusuf'], [
-    { think: 'Let’s see what happened while I slept.', who: 'yusuf' },
-    { stella: 'Overnight I sorted nine mails, and I moved your yoga to Friday because of the late meeting.', to: 'yusuf', card: 'Overnight · 9 mails sorted · Yoga → Fri' },
-    { think: 'I like this new life.', who: 'yusuf' },
-  ]),
 
   // ───────────────────────── Stella for Students ─────────────────────────
   S(37, 'maths-test', 'students', 'school', 'schoolyard-tree', 'schoolyard', 'Exams with a study plan', ['mia', 'jayden', 'leyla', 'finn'], [
@@ -309,19 +185,6 @@ export const SCENARIOS: Scenario[] = [
     { say: 'Best. Day. Ever.', who: 'noah' },
   ]),
 
-  S(39, 'homework-no-date', 'students', 'school', 'schoolyard-tree', 'schoolyard', 'Homework without a date', ['leyla'], [
-    { think: 'History homework… page forty-five… number three. When is that due?', who: 'leyla' },
-    { type: 'History homework p. 45 no. 3', who: 'leyla' },
-    { stella: 'Got it — due at your next history lesson, on Wednesday.', to: 'leyla', card: 'History · p. 45 no. 3 · Wed' },
-  ], { after: 'due-tomorrow' }),
-
-  S(40, 'homework-autopilot', 'students', 'school', 'schoolyard-tree', 'schoolyard', 'Homework autopilot in your handwriting', ['finn'], [
-    { think: 'Did my physics sheet actually get done?', who: 'finn' },
-    { type: 'is my physics homework done?', who: 'finn' },
-    { stella: 'Page forty-five, number sixteen is solved — in your handwriting, ready in FreeNotes. Have a look before class.', to: 'finn', card: 'Physics · p. 45 no. 16 · ✓ FreeNotes' },
-    { think: 'Okay, I’ll actually read it this time.', who: 'finn' },
-  ], { after: 'homework-no-date' }),
-
   S(41, 'quiz', 'students', 'campus', 'campus-lawn', 'campus', 'Flashcards: “Quiz me”', ['tariq', 'hannah'], [
     { say: 'Quiz me on biology. I’m doomed.', who: 'hannah' },
     { type: 'quiz me on biology', who: 'tariq' },
@@ -329,13 +192,6 @@ export const SCENARIOS: Scenario[] = [
     { say: 'It’s the power plant of the cell!', who: 'hannah' },
     { stella: 'Right — it makes the cell’s energy. Next card.', to: 'tariq' },
     { say: 'Okay. Maybe not doomed.', who: 'hannah' },
-  ], { pose: 'sit' }),
-
-  S(42, 'notes-photos', 'students', 'campus', 'library-steps', 'campus', 'Notes from photos → summary + flashcards', ['mei'], [
-    { act: 'photo', who: 'mei' },
-    { think: 'Four pages of lecture notes. Let’s see.', who: 'mei' },
-    { stella: 'Your summary is ready, plus twenty-four flashcards and two open questions. Should I add them to your exam?', to: 'mei', card: 'Summary · 24 cards · 2 questions' },
-    { type: 'yes, add them', who: 'mei' },
   ], { pose: 'sit' }),
 
   S(43, 'study-plan', 'students', 'campus', 'campus-path', 'campus', 'Exam → material → study plan', ['lucia', 'stellaf'], [
@@ -347,13 +203,6 @@ export const SCENARIOS: Scenario[] = [
     { stella: 'Then I’d do six sessions, starting Monday at five. They’re all in your free time.', to: 'lucia', card: 'Statistics · 6 sessions · Mon 17:00' },
     { say: 'Okay. I can do six.', who: 'lucia' },
   ], { pose: 'walk' }),
-
-  S(44, 'average', 'students', 'campus', 'campus-cafe', 'cafe', 'Uni grades with ECTS-weighted average', ['jonas'], [
-    { think: 'After that last exam… how’s my average now?', who: 'jonas' },
-    { type: 'how’s my average?', who: 'jonas' },
-    { stella: 'Your ECTS-weighted average is one point eight.', to: 'jonas', card: 'Average 1.8 · 64 ECTS' },
-    { act: 'sip', who: 'jonas' },
-  ], { pose: 'sit' }),
 
   S(45, 'registration', 'students', 'campus', 'campus-gate', 'campus', 'Uni deadlines', ['amir'], [
     { act: 'push', who: 'amir' },
@@ -367,17 +216,6 @@ export const SCENARIOS: Scenario[] = [
     { stella: 'It’s cancelled today, according to your timetable.', to: 'kai', card: '10:00 Lecture · cancelled' },
     { say: 'Coffee, then?', who: 'kai' },
   ]),
-
-  S(47, 'missed-block', 'students', 'school', 'bike-racks', 'schoolyard', 'Missed study block, rescheduled', ['emma'], [
-    { act: 'push', who: 'emma' },
-    { stella: 'You missed chemistry study yesterday. Tonight at seven is free — move it there?', to: 'emma', card: 'Chemistry · move to 19:00?' },
-    { type: 'yes', who: 'emma' },
-  ], { after: 'pe-cancelled' }),
-
-  S(48, 'cards-due', 'students', 'skyport', 'skybus-cabin-2', 'bus', 'Flashcards due', ['zara'], [
-    { think: 'Bus ride. Might as well do something useful.', who: 'zara' },
-    { stella: 'Twenty-three cards are due today — that’s about ten minutes.', to: 'zara', card: '23 cards due · ~10 min' },
-  ], { pose: 'sit' }),
 
   S(49, 'vocational', 'students', 'campus', 'workshop', 'workshop', 'Apprenticeship: vocational school', ['kofi', 'brigitte'], [
     { say: 'Kofi, are you at vocational school this week?', who: 'brigitte' },
@@ -413,27 +251,12 @@ export const SCENARIOS: Scenario[] = [
     { act: 'laugh', who: 'bea' },
   ], { pose: 'sit' }),
 
-  S(53, 'oat-milk', 'life', 'market', 'cafe-counter', 'cafe', 'Lists + memory at work', ['rafa'], [
-    { think: 'Oat milk is running low again.', who: 'rafa' },
-    { act: 'phone-out', who: 'rafa' },
-    { type: 'add 12 oat milk to Monday’s order', who: 'rafa' },
-    { stella: 'Added to Monday’s order. You also wanted to ask the supplier about compostable lids.', to: 'rafa', card: 'Monday order · 12 oat milk · lids?' },
-    { say: 'Right, the lids. Thanks.', who: 'rafa' },
-  ]),
-
   S(54, 'dripping-tap', 'life', 'market', 'toolhouse-aisle', 'shop', 'Remembers photos + answers questions', ['theo'], [
     { think: 'Washers, washers… which size again?', who: 'theo' },
     { act: 'phone-out', who: 'theo' },
     { type: 'what do I need for the dripping kitchen tap?', who: 'theo' },
     { stella: 'From the photo you took on Sunday: a three-eighths inch washer and some plumber’s tape. Both are on the shelf in front of you.', to: 'theo', card: 'Kitchen tap · 3/8" washer · tape' },
     { say: 'Oh. They really are.', who: 'theo' },
-  ]),
-
-  S(55, 'tulip-friday', 'life', 'market', 'florist-counter', 'shop', 'Recurring reminders by voice', ['odile'], [
-    { think: 'Mrs Okafor wants white tulips every Friday. I will forget that.', who: 'odile' },
-    { act: 'voice-note', who: 'odile' },
-    { say: 'Stella, remind me every Friday morning to put white tulips aside for Mrs Okafor.', who: 'odile' },
-    { stella: 'Done. Every Friday at eight: white tulips for Mrs Okafor.', to: 'odile', card: 'Every Fri 08:00 · Tulips · Mrs Okafor' },
   ]),
 
   S(56, 'group-presentation', 'students', 'campus', 'beanlab-table', 'cafe', 'Deadlines + practice time in the calendar', ['ali', 'ruby'], [
@@ -444,5 +267,176 @@ export const SCENARIOS: Scenario[] = [
     { type: 'yes please', who: 'ali' },
     { stella: 'Blocked: Wednesday, six to seven, practise the presentation.', to: 'ali', card: 'Wed 18:00–19:00 · Practise' },
     { say: 'Okay. Now I’m nervous.', who: 'ruby' },
+  ], { pose: 'sit' }),
+
+  // ───────────────── neue Szenen (Dez. 2026): Alltag, Pointe oder echtes Gefühl, wie Menschen wirklich reden ─────────────────
+  S(57, 'whats-his-name', 'life', 'skyport', 'office-steps', 'plaza', 'Remembers people and details', ['kwame', 'teodor'], [
+    { say: 'Kwame! Morning!', who: 'teodor' },
+    { say: 'Heyyy… morning, man! Good to see you!', who: 'kwame' },
+    { think: 'Second floor. The guy with the cat. What is his NAME?', who: 'kwame' },
+    { act: 'phone-out', who: 'kwame' },
+    { type: 'neighbour 2nd floor name??', who: 'kwame' },
+    { stella: 'Teodor. Grey cat, plays the cello. You told me in May.', to: 'kwame', card: 'Teodor · 2nd floor · cat · cello' },
+    { say: 'Teodor! How’s the cello going?', who: 'kwame' },
+    { say: 'You remembered! Come by on Friday, I’m playing in the courtyard.', who: 'teodor' },
+    { think: 'I did not remember. But I’ll be there.', who: 'kwame' },
+  ]),
+
+  S(58, 'mum-turns-seventy', 'life', 'skyport', 'skybus-stop', 'street', 'Birthdays + reminders for family', ['lucas'], [
+    { act: 'push', who: 'lucas' },
+    { stella: 'Heads-up: your mum turns seventy on Saturday. You wanted to give her the photo book from Porto.', to: 'lucas', card: 'Sat · Mum turns 70 · photo book' },
+    { think: 'Saturday?! I haven’t even ordered it yet.', who: 'lucas' },
+    { type: 'remind me tonight to order it. and to call her saturday morning, before church', who: 'lucas' },
+    { stella: 'Tonight at eight: order the photo book. Saturday at nine: call Mum, before church.', to: 'lucas', card: 'Tonight 20:00 · Photo book · Sat 09:00 · Call Mum' },
+    { think: 'Seventy. Wow. And this year I’m not calling at midnight in a panic.', who: 'lucas' },
+  ]),
+
+  S(59, 'spare-key', 'life', 'homes', 'porch-mateo', 'garden', 'Remembers where you put things', ['mateo'], [
+    { think: 'Locked out. Again. Spare key, spare key… where did I put the spare key?', who: 'mateo' },
+    { act: 'phone-out', who: 'mateo' },
+    { type: 'where’s my spare key??', who: 'mateo' },
+    { stella: 'You told me in March: in the blue teapot, top shelf in the shed. The teapot, not the mug.', to: 'mateo', card: 'Spare key · shed · blue teapot' },
+    { say: 'Who keeps a key in a teapot?', who: 'mateo' },
+    { think: 'Me. Apparently I do.', who: 'mateo' },
+  ], { pose: 'lean' }),
+
+  S(60, 'first-date', 'life', 'market', 'cafe-window', 'cafe', 'Remembers what you told her', ['sofia', 'aisha'], [
+    { say: 'So? Tonight’s the big date?', who: 'aisha' },
+    { say: 'Don’t. I’m nervous enough. And I don’t even remember where we’re going.', who: 'sofia' },
+    { act: 'phone-out', who: 'sofia' },
+    { type: 'where am I meeting Jonah tonight?', who: 'sofia' },
+    { stella: 'Lumen, the rooftop place, at eight. You told me he’s vegetarian — and that you really like his laugh.', to: 'sofia', card: 'Tonight 20:00 · Lumen · Jonah' },
+    { say: 'Wait, let me see… “you really like his laugh”?', who: 'aisha' },
+    { say: 'Hey! That was between me and Stella!', who: 'sofia' },
+    { act: 'laugh', who: 'aisha' },
+  ], { pose: 'sit' }),
+
+  S(61, 'running-late', 'life', 'skyport', 'skybus-stop-2', 'street', 'Drafts a message, sends only when you say so', ['chloe'], [
+    { think: 'Of course the bus is late. Today. Of all days.', who: 'chloe' },
+    { act: 'phone-out', who: 'chloe' },
+    { type: 'tell Marc I’ll be 15 min late for the 10:00', who: 'chloe' },
+    { stella: 'Here’s a quick note to Marc: “Running about fifteen minutes late, sorry — start without me, I’ll catch up.” Send it?', to: 'chloe', card: 'Draft · to Marc · 15 min late' },
+    { type: 'send', who: 'chloe' },
+    { stella: 'Sent.', to: 'chloe', card: 'Sent to Marc · 09:48' },
+    { think: 'Okay. Late, but not rude-late.', who: 'chloe' },
+  ]),
+
+  S(62, 'head-full', 'life', 'park', 'bench-willow', 'park', 'Brain dump → sorted into your week', ['yusuf'], [
+    { think: 'Dentist, the bank, Emre’s shoes, Mara’s email, the car… my head is full.', who: 'yusuf' },
+    { act: 'phone-out', who: 'yusuf' },
+    { type: 'dentist, call the bank, new shoes for Emre, reply to Mara, car inspection', who: 'yusuf' },
+    { stella: 'Got all five. Today: the bank and Mara’s email. Shoes on Saturday, dentist tomorrow. The car can wait until June.', to: 'yusuf', card: 'Today 2 · This week 2 · June 1' },
+    { think: 'Five things. Written down, that’s… actually not that much.', who: 'yusuf' },
+  ], { pose: 'sit' }),
+
+  S(63, 'school-play', 'life', 'park', 'meadow-south', 'park', 'Family dates in the calendar + reminders', ['kenji', 'hana'], [
+    { say: 'Grandpa, you’re coming to my school play, right? You promised.', who: 'hana' },
+    { say: 'Of course I am. When is it again?', who: 'kenji' },
+    { say: 'Grandpaaa!', who: 'hana' },
+    { type: 'when is Hana’s school play?', who: 'kenji' },
+    { stella: 'Friday at five, in the school hall. It’s in your calendar, and I’ll remind you at four so you get a good seat.', to: 'kenji', card: 'Fri 17:00 · Hana’s school play' },
+    { say: 'And you have to clap the loudest.', who: 'hana' },
+    { say: 'I will clap the loudest. Stella, remind me of that too.', who: 'kenji' },
+  ]),
+
+  S(64, 'zoo-form', 'life', 'park', 'playground', 'park', 'School mails: deadlines you’d otherwise miss', ['daniel', 'max'], [
+    { say: 'Dad! I need the form for the zoo trip!', who: 'max' },
+    { say: 'The what? Since when?', who: 'daniel' },
+    { say: 'Today’s the last day. Ms Lindqvist said.', who: 'max' },
+    { type: 'did the school send something about a zoo trip?', who: 'daniel' },
+    { stella: 'Yes, Ms Lindqvist on Monday: signed form plus eight euros, due today. The form is attached to her mail.', to: 'daniel', card: 'Due today · Zoo form · €8' },
+    { say: 'A signature and eight euros. We can do that.', who: 'daniel' },
+    { say: 'You forgot.', who: 'max' },
+    { say: 'I didn’t forget. I… delegated.', who: 'daniel' },
+  ], { after: 'plan-week' }),
+
+  S(65, 'gym-trial', 'life', 'skyport', 'skybus-cabin', 'bus', 'Free trials and contracts: never pay by accident', ['fatima'], [
+    { act: 'push', who: 'fatima' },
+    { stella: 'Your gym trial ends on Sunday. After that it’s thirty-nine euros a month. Want a reminder on Saturday to cancel?', to: 'fatima', card: 'Gym trial ends Sun · then €39/month' },
+    { think: 'I went there exactly once. And mostly for the sauna.', who: 'fatima' },
+    { type: 'yes please. saturday morning', who: 'fatima' },
+    { stella: 'Saturday at ten. I’ll put the cancel link right in the reminder.', to: 'fatima', card: 'Sat 10:00 · Cancel gym trial' },
+    { think: 'Thirty-nine euros saved. That’s a nice dinner.', who: 'fatima' },
+  ], { pose: 'sit' }),
+
+  S(66, 'clock-off', 'life', 'skyport', 'rooftop-terrace', 'rooftop', 'Gentle nudges for a life outside work', ['sam'], [
+    { act: 'push', who: 'sam' },
+    { stella: 'It’s six. You wanted to finish on time on Thursdays — bouldering with Kim at seven.', to: 'sam', card: '18:00 · Finish · 19:00 Bouldering' },
+    { type: 'just one more email', who: 'sam' },
+    { stella: 'Sure. I’ll check in again at quarter past.', to: 'sam' },
+    { think: '“One more email.” I say that every single Thursday.', who: 'sam' },
+    { act: 'phone-away', who: 'sam' },
+    { think: 'You know what? It can wait until tomorrow.', who: 'sam' },
+  ], { pose: 'lean' }),
+
+  S(67, 'call-mum', 'life', 'homes', 'garden-grace', 'garden', 'Caring for parents: daily reminders', ['grace'], [
+    { think: 'Did Mum take her evening pills yesterday? She always just says “yes, yes”.', who: 'grace' },
+    { act: 'phone-out', who: 'grace' },
+    { type: 'remind me every evening at 7 to call mum about her pills', who: 'grace' },
+    { stella: 'Set — every evening at seven. I’ll just write “Call Mum”, nothing more.', to: 'grace', card: 'Daily 19:00 · Call Mum' },
+    { think: 'Good. She hates being checked on. But she loves being called.', who: 'grace' },
+  ]),
+
+  S(68, 'big-interview', 'life', 'homes', 'delivery-van', 'van', 'Voice: everything for tomorrow, hands-free', ['raj'], [
+    { think: 'Tomorrow at ten. Logistics planner. Don’t mess this up, Raj.', who: 'raj' },
+    { act: 'voice-note', who: 'raj' },
+    { say: 'Stella, what do I need for tomorrow?', who: 'raj' },
+    { stella: 'Interview at ten, Commons, fourth floor. Bring your reference letter — it’s in the green folder. Leave by nine fifteen and you’re early.', to: 'raj', card: 'Tomorrow 10:00 · Interview · green folder' },
+    { say: 'Green folder. Nine fifteen. Got it.', who: 'raj' },
+    { think: 'For the first time I actually feel ready.', who: 'raj' },
+  ]),
+
+  S(69, 'just-say-it', 'life', 'homes', 'garden-hiro', 'garden', 'No setup: just say it like you’d tell a friend', ['hiro'], [
+    { think: 'My son says I have to “set up” the doctor’s appointment. Set it up how?', who: 'hiro' },
+    { type: 'how do I add a doctor appointment', who: 'hiro' },
+    { stella: 'Just tell me, like you’d tell a friend.', to: 'hiro' },
+    { type: 'doctor tuesday 9', who: 'hiro' },
+    { stella: 'Done. Doctor on Tuesday at nine. I’ll remind you on Monday evening.', to: 'hiro', card: 'Tue 09:00 · Doctor' },
+    { say: 'That’s it? He made it sound so complicated.', who: 'hiro' },
+  ]),
+
+  S(70, 'in-laws', 'life', 'market', 'freshday-aisle', 'shop', 'Remembers what matters to the people around you', ['amara'], [
+    { think: 'Dinner with Tunde’s parents tonight. No pressure. None at all.', who: 'amara' },
+    { type: 'what can’t Tunde’s mum eat again?', who: 'amara' },
+    { stella: 'No pork, and nothing too spicy — she said that at Easter. You also wanted plantains and a bottle of malt.', to: 'amara', card: 'Tonight · no pork · mild · plantains' },
+    { say: 'Nothing too spicy. For a Nigerian family dinner.', who: 'amara' },
+    { say: 'Lord, give me strength.', who: 'amara' },
+  ], { pose: 'sit' }),
+
+  S(71, 'party-or-study', 'students', 'school', 'break-bench', 'schoolyard', 'Study plan that still leaves time for life', ['zoe'], [
+    { think: 'Lena’s party on Saturday… and chemistry on Monday. Perfect timing, as always.', who: 'zoe' },
+    { act: 'phone-out', who: 'zoe' },
+    { type: 'can I go to Lena’s party or do I have to study?', who: 'zoe' },
+    { stella: 'You can do both. One study block on Friday at four, one on Sunday at eleven — then Saturday is all yours.', to: 'zoe', card: 'Fri 16:00 · Sun 11:00 · Chemistry' },
+    { type: 'deal', who: 'zoe' },
+    { think: 'Party: confirmed. And Mum can’t even complain.', who: 'zoe' },
+  ], { pose: 'sit' }),
+
+  S(72, 'did-i-pass', 'students', 'campus', 'campus-cafe', 'campus', 'Grades the moment they’re out', ['zara', 'mei'], [
+    { say: 'Results are out!', who: 'mei' },
+    { say: 'Don’t. I can’t look. I genuinely cannot look.', who: 'zara' },
+    { say: 'Then ask Stella. You don’t even have to open the portal.', who: 'mei' },
+    { type: 'did I pass statistics?', who: 'zara' },
+    { stella: 'You passed! A 2.3 — in the one you were most worried about.', to: 'zara', card: 'Statistics · passed · 2.3' },
+    { say: 'I PASSED!', who: 'zara' },
+    { say: 'Great. Coffee’s on you.', who: 'mei' },
+  ], { pose: 'sit' }),
+
+  S(73, 'night-before', 'students', 'campus', 'library-steps', 'campus', 'Calm before the exam: what you’ve done, what’s next', ['jonas'], [
+    { think: 'Exam tomorrow. What if I just… blank?', who: 'jonas' },
+    { act: 'phone-out', who: 'jonas' },
+    { type: 'I’m freaking out about tomorrow', who: 'jonas' },
+    { stella: 'That’s normal. You did all six study sessions and two practice exams. Tomorrow: room H3, nine o’clock, leave by eight fifteen. Tonight: sleep, not more chapters.', to: 'jonas', card: 'Tomorrow 09:00 · H3 · leave 08:15' },
+    { think: 'All six sessions. I actually did that.', who: 'jonas' },
+    { think: 'Okay. Sleep. Not more chapters.', who: 'jonas' },
+  ], { pose: 'sit' }),
+
+  S(74, 'you-decide', 'life', 'park', 'lake-bench', 'lake', 'Your data, your call: Stella forgets on request', ['elias', 'nora'], [
+    { say: 'Doesn’t it creep you out? That it knows all that stuff about you?', who: 'nora' },
+    { say: 'It only knows what I tell it. Watch.', who: 'elias' },
+    { type: 'forget everything about my ex', who: 'elias' },
+    { stella: 'Done, it’s gone. Want to see what else I know about you?', to: 'elias', card: 'Forgotten · 6 notes' },
+    { say: 'See? I decide what stays.', who: 'elias' },
+    { say: 'Okay. Honestly? That’s kind of reassuring.', who: 'nora' },
   ], { pose: 'sit' }),
 ];

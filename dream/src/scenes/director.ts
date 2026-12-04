@@ -1,4 +1,4 @@
-// Regie: stellt die Figuren der 56 Szenarien auf, startet ein Szenario, wenn man hinschaut, und spielt es ab
+// Regie: stellt die Figuren der Szenarien auf, startet ein Szenario, wenn man hinschaut, und spielt es ab
 // (Stimme, Wort-für-Wort-Blasen, Handy-Bildschirm, Sternschnuppe, Geräusche). Ohne Tonspur läuft es stumm mit geschätztem Tempo.
 import * as THREE from 'three';
 import { SCENARIOS, type Scenario, type Line } from '../../scenarios/scenarios';

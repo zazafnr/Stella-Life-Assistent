@@ -22,7 +22,7 @@ Auf `evolsior.com/stella` und `/stella-students` gibt es die Sektion **Dream** (
 1. Die Seite wird unscharf und weiß („drifting off…“), im Hintergrund lädt die Welt.
 2. Aufwachen: Augenlider öffnen sich, das Bild ist verschwommen. Dann erscheinen Schriftzüge Buchstabe für Buchstabe: „Welcome to 2126“ → „Walk up to people to find out what Stella can do“ → „Enjoy your dream / by EVOLSIOR“, dazu eine riesige Sternschnuppe. Danach wird das Bild klar.
 3. First Person im Schlafanzug durch eine Solarpunk-Stadt im Jahr 2126: Park mit See, Market Street, Skyport, Garden Homes, Parkside School, Campus.
-4. **56 Szenarien** (41 Stella, 15 Stella for Students) zeigen, was Stella kann. Man sieht eine Person an, dann spricht und denkt sie in Blasen, Wort für Wort. Sie tippt am Handy (aus der Nähe lesbar), Stella antwortet mit Sternschnuppe hinter der Person.
+4. **47 Szenarien** (35 Stella, 12 Stella for Students; Nummern mit Lücken, schwache Szenen im Dez. 2026 gestrichen, neue 57–74) zeigen, was Stella kann. Man sieht eine Person an, dann spricht und denkt sie in Blasen, Wort für Wort. Sie tippt am Handy (aus der Nähe lesbar), Stella antwortet mit Sternschnuppe hinter der Person.
 5. **Eigenes Handy (Taste P):** Zwischen anderen Apps findet man Stella und Stella for Students. Darin läuft die **echte Web-App als Gast** (`?guest=1`). **„Get Stella“** weckt einen auf und führt zurück zur Website (`#plans`).
 6. **Nur Desktop.** Keine Gamification (keine Punkte, Quests oder Zähler).
 

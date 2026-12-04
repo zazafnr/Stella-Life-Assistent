@@ -7,6 +7,9 @@ import { BUILDINGS, SPOTS, SEAT_SPOTS, type Building, type RoomKind } from './la
 import { ground } from './terrain';
 import { box, slab, rng, seedOf, tint } from './arch';
 import type { Pose } from '../people/rig';
+import { SCENARIOS } from '../../scenarios/scenarios';
+/** Orte, an denen tatsächlich ein Szenario spielt (nur dort weicht Personal/Kundschaft aus) */
+const USED_SPOTS = new Set(SCENARIOS.map((sc) => sc.spot));
 
 type IP = 'paint' | 'gloss' | 'metal' | 'dark' | 'clear' | 'warm' | 'cool' | 'fire' | 'pack';
 const Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
@@ -679,7 +682,7 @@ export function createInteriors(): Interiors {
     const by = ground(b.x, b.z) - 0.05;
     const H = by + 3.8 - 0.6 - y;
     const toLocal = (wx: number, wz: number) => { const dx = wx - b.x, dz = wz - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); return { x: dx * c - dz * s, z: dx * s + dz * c }; };
-    const spots = Object.entries(SPOTS).map(([id, s]) => ({ id, ...toLocal(s.x, s.z), face: s.face - b.rot })).filter((s) => Math.abs(s.x) < hw && Math.abs(s.z) < hd);
+    const spots = Object.entries(SPOTS).filter(([id]) => USED_SPOTS.has(id)).map(([id, s]) => ({ id, ...toLocal(s.x, s.z), face: s.face - b.rot })).filter((s) => Math.abs(s.x) < hw && Math.abs(s.z) < hd);
     const ctx: Ctx = { W, D, R, H, hw, hd, spots, staff: [] };
 
     // Hülle: Boden, Decke, Wände (vorn und vordere Seiten Glas, hinten Wand), Tür vorn in der Mitte
@@ -774,8 +777,9 @@ export function createInteriors(): Interiors {
     const W3 = (v: THREE.Vector3) => v.clone().applyMatrix4(m);
     const wf = (f: number) => f + b.rot;
     const solids: Solid[] = k.solids.map((s) => { const p = W3(new THREE.Vector3(s.x, 0, s.z)); return { x: p.x, z: p.z, rot: s.rot + b.rot, w: s.w, d: s.d }; });
-    const nearSpot = (p: THREE.Vector3, r = 2.3) => Object.values(SPOTS).some((s) => Math.hypot(s.x - p.x, s.z - p.z) < r);
-    const segNear = (a: THREE.Vector3, b2: THREE.Vector3) => Object.values(SPOTS).some((s) => {
+    const live = Object.entries(SPOTS).filter(([id]) => USED_SPOTS.has(id)).map(([, sp]) => sp);
+    const nearSpot = (p: THREE.Vector3, r = 2.3) => live.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < r);
+    const segNear = (a: THREE.Vector3, b2: THREE.Vector3) => live.some((s) => {
       const dx = b2.x - a.x, dz = b2.z - a.z, t = Math.max(0, Math.min(1, ((s.x - a.x) * dx + (s.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
       return Math.hypot(a.x + dx * t - s.x, a.z + dz * t - s.z) < 1.2;
     });

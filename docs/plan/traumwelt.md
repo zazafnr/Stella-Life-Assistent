@@ -5,7 +5,7 @@ Auf `evolsior.com/stella` und `/stella-students` gibt es die Sektion **Dream** (
 1. Die Seite wird unscharf und weiß („drifting off…“); im Hintergrund lädt die Welt.
 2. Aufwachen: Augenlider öffnen sich, blinzeln, das Bild ist noch verschwommen und wird klar.
 3. First Person in einer schönen Stadt im Jahr 2126. Man trägt einen Schlafanzug und sieht beim Blick nach unten Körper, Beine und Hausschuhe.
-4. 56 Szenarien zeigen, was Stella kann. Sie laufen, sobald man eine Person ansieht.
+4. 47 Szenarien zeigen, was Stella kann. Sie laufen, sobald man eine Person ansieht.
 5. Das eigene Handy (Taste **P**) enthält die echte Stella als Gast. **Get Stella** weckt einen auf und führt zurück zur Website, zu `#plans`.
 
 Nur Desktop (WebGL2 + Maus). Auf dem Handy zeigt die Sektion einen Hinweis. Alles ist englisch, keine Gamification.
@@ -29,7 +29,7 @@ Die Daten liegen in `dream/scenarios/`:
 
 | Datei | Inhalt |
 |---|---|
-| `scenarios.ts` | 56 Szenarien: 41 Stella, 15 Students (51–56 in den begehbaren Läden), je Zeile Rede/Gedanke/Tippen/Stella/Handlung |
+| `scenarios.ts` | 47 Szenarien: 35 Stella, 12 Students (Dez. 2026 bewertet, schwache gestrichen, 57–74 neu), je Zeile Rede/Gedanke/Tippen/Stella/Handlung |
 | `cast.ts` | Besetzung: Aussehen, OpenAI-Stimme, Regieanweisung. Stella hat immer dieselbe Stimme (`marin`) |
 | `people.json` | Rolle → Rocketbox-Grundfigur, Ziel-Hautton, Größe, Statur |
 
