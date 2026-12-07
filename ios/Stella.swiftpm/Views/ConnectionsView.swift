@@ -423,9 +423,9 @@ struct WebViewBox: UIViewRepresentable {
 /// Microsoft-Logo (vier Quadrate) für den Anmelde-Knopf
 struct MicrosoftLogo: View {
     var body: some View {
-        Grid(horizontalSpacing: 1.5, verticalSpacing: 1.5) {
-            GridRow { Color(hex: 0xF25022); Color(hex: 0x7FBA00) }
-            GridRow { Color(hex: 0x00A4EF); Color(hex: 0xFFB900) }
+        VStack(spacing: 1.5) {
+            HStack(spacing: 1.5) { Color(hex: 0xF25022); Color(hex: 0x7FBA00) }
+            HStack(spacing: 1.5) { Color(hex: 0x00A4EF); Color(hex: 0xFFB900) }
         }
     }
 }
