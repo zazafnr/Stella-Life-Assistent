@@ -74,8 +74,9 @@ def page(path, title, description, body, og='/assets/og.png', noindex=False):
 
 def main():
     imgs = ':root { ' + ' '.join(f'--img-{n}: url(/assets/stella/{n}.jpg);' for n in ['goals', 'plan', 'plans']) + ' ' + ' '.join(f'--img-s-{n}: url(/assets/students/{n}.jpg);' for n in ['today', 'planner', 'learn', 'cards']) + ' }'
-    write('assets/site.css', '\n'.join([read('common.css'), imgs, read('index.css'), read('stella.css'), read('students.css'), read('legal.css')]))
-    write('assets/site.js', read('common.js') + '\n' + read('stella.js'))
+    write('assets/site.css', '\n'.join([read('common.css'), imgs, read('index.css'), read('stella.css'), read('students.css'), read('legal.css'), read('phone.css')]))
+    # phone.js (Live-Handy) vor stella.js: der Features-Teil in stella.js steuert die Handys, die phone.js baut
+    write('assets/site.js', read('common.js') + '\n' + read('phone.js') + '\n' + read('stella.js'))
     for kind in ('css', 'js'):
         with open(os.path.join(OUT, 'assets', f'site.{kind}'), 'rb') as f: VERSION[kind] = hashlib.sha1(f.read()).hexdigest()[:10]
 

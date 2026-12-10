@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=5eea0ca8f2">
-<script src="/assets/site.js?v=7ffdbf6776" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=a38a8a48a0">
+<script src="/assets/site.js?v=7cc8cd481a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,25 +33,37 @@
 </div></header>
 
 <main id="main" class="students">
-<section class="hero s-hero" aria-labelledby="h-hero">
+<section class="hero s-hero center" aria-labelledby="h-hero">
   <canvas aria-hidden="true"></canvas>
-  <div class="wrap s-hero-grid">
-    <div>
+  <div class="wrap">
+    <div class="s-hero-copy">
       <p class="label" style="margin-bottom:28px">Stella for Students · School, apprenticeship, university</p>
       <h1 id="h-hero">Study with<br>less chaos.</h1>
-      <p class="lead">Stella for Students knows your timetable and what was cancelled, solves and writes up homework, plans your exams, quizzes you with flashcards and turns photos of the board into a summary. Plus everything the normal Stella does: chat, planner, calendar, inbox and briefing.</p>
+      <p class="lead">Stella for Students knows your timetable and what was cancelled, solves and writes up homework, plans your exams, quizzes you with flashcards and turns photos of the board into a summary. Plus everything the normal Stella does.</p>
       <div class="actions">
         <a class="btn" href="https://students.stella.evolsior.com">Open web app <span class="arrow">→</span></a>
-        <a class="btn ghost" href="#school">See what it does</a>
+        <a class="btn ghost" href="#app">See what it does</a>
       </div>
-      <p class="label" style="margin-top:36px"><i class="dot"></i>&nbsp; Live with invite codes · Web today · iPhone app in preview · App Store link follows</p>
+      <span class="status"><i class="dot"></i>Live with invite codes. Web today, iPhone app in preview.</span>
     </div>
-    <div class="s-stage" aria-hidden="true">
-      <div class="halo"></div>
-      <div class="chip c1"><b>08:00</b> Maths<small>Room change</small></div>
-      <div class="chip c2"><b>9 cards</b> Due today<small>Spanish</small></div>
-      <div class="chip c3"><b>Fri</b> Chemistry test<small>Study plan ready</small></div>
-      <div class="phone tilt" style="--w:320px"><div class="screen" style="background-image:var(--img-s-today)"><span class="shine"></span></div></div>
+    <div class="s-stage">
+      <div class="try" aria-label="Example sentences">
+        <p class="try-h">Try it. Tap a sentence:</p>
+        <button type="button" data-say="0" data-for="hero-phone">Here’s my worksheet. Can you do exercise 3?</button>
+        <button type="button" data-say="1" data-for="hero-phone">Chemistry test on Friday: redox reactions and the periodic table.</button>
+        <button type="button" data-say="2" data-for="hero-phone">Make flashcards from my biology notes.</button>
+        <button type="button" data-say="3" data-for="hero-phone">Is anything cancelled tomorrow?</button>
+      </div>
+      <div class="s-phone">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="hero-phone" data-app="students" data-auto data-chips="hero-chips" style="--w:330px" aria-label="Stella for Students app, live preview"></div>
+      </div>
+      <div class="chips" id="hero-chips" aria-hidden="true">
+        <p class="chips-h">What Stella just did</p>
+        <div class="chip"><span class="ci"><b>09:55</b> Maths<small>Room change: B204</small></span></div>
+        <div class="chip"><span class="ci"><b>9 cards</b> Spanish<small>Due today</small></span></div>
+        <div class="chip"><span class="ci"><b>Fri</b> Chemistry test<small>Study plan ready</small></span></div>
+      </div>
     </div>
   </div>
 </section>
@@ -61,41 +73,29 @@
     <div class="head" data-reveal>
       <p class="label">The app</p>
       <h2 id="h-app">Your whole<br>study day.</h2>
+      <p class="show-hint">The phone is live. Tap around in it.</p>
     </div>
     <div class="show-grid">
       <div class="show-list">
-        <article class="show-item" data-shot="0">
+        <article class="show-item" data-tab="today">
           <p class="label">Today</p><h3>What matters, at a glance.</h3>
-          <p>Tomorrow's homework, your next exam as a countdown, the briefing and your goals on one screen.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-s-today)"></div></div>
+          <p>Your lessons with cancellations and room changes, what is due tomorrow and your next exam on one screen. Tick things off as you go.</p>
+          <div class="show-mobile"><div class="phone live" data-app="students" data-tab="today" style="--w:260px"></div></div>
         </article>
-        <article class="show-item" data-shot="1">
+        <article class="show-item" data-tab="planner">
           <p class="label">Planner</p><h3>Homework, tests and lessons together.</h3>
-          <p>Month, week and day with your timetable, cancellations and everything that is due. Drag to move, undo with one tap.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-s-planner)"></div></div>
+          <p>Day, week and month with your timetable, cancellations and everything that is due. Tap “Study plan” and Stella fits study sessions into your free afternoons.</p>
+          <div class="show-mobile"><div class="phone live" data-app="students" data-tab="planner" style="--w:260px"></div></div>
         </article>
-        <article class="show-item" data-shot="2">
-          <p class="label">Learn</p><h3>Exams, flashcards, notes from photos.</h3>
-          <p>Your exams with study plans, the cards to review and summaries of photographed notes, ready to turn into cards or exam material.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-s-learn)"></div></div>
-        </article>
-        <article class="show-item" data-shot="3">
-          <p class="label">Flashcards</p><h3>Only what is due today.</h3>
-          <p>One card at a time. Tap “Knew it” or “Didn’t know”, and missed cards come back sooner. No points, no streaks.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-s-cards)"></div></div>
+        <article class="show-item" data-tab="learn">
+          <p class="label">Learn</p><h3>Flashcards that come back.</h3>
+          <p>Your exams with study plans, the cards due today and summaries of photographed notes. Tap a card to turn it over. Missed cards come back sooner. No points, no streaks.</p>
+          <div class="show-mobile"><div class="phone live" data-app="students" data-tab="learn" style="--w:260px"></div></div>
         </article>
       </div>
-      <div class="show-sticky" aria-hidden="true">
-        <div class="halo"></div>
-        <div class="phone" style="--w:330px">
-          <div class="screen stack">
-            <div class="layer on" style="background-image:var(--img-s-today)"></div>
-            <div class="layer" style="background-image:var(--img-s-planner)"></div>
-            <div class="layer" style="background-image:var(--img-s-learn)"></div>
-            <div class="layer" style="background-image:var(--img-s-cards)"></div>
-            <span class="shine"></span>
-          </div>
-        </div>
+      <div class="show-sticky">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="show-phone" data-app="students" data-tab="today" style="--w:300px" aria-label="Stella for Students app, live preview"></div>
       </div>
     </div>
   </div>
@@ -165,7 +165,7 @@
       <h2 id="h-cta">Hand it over.</h2>
       <p class="lead">Stella for Students is open with invite codes. Open the web app, or ask us for an invite.</p>
       <div class="actions"><a class="btn" href="https://students.stella.evolsior.com">Open web app <span class="arrow">→</span></a><a class="btn ghost" href="mailto:support@evolsior.com?subject=Stella%20for%20Students%20invite">Request an invite</a></div>
-      <p class="label" style="margin-top:28px">Looking for everyday life and work? <a class="link" href="/stella">Stella <span class="arrow">→</span></a></p>
+      <p class="label note" style="margin-top:28px">Looking for everyday life and work? <a class="link" href="/stella">Stella <span class="arrow">→</span></a></p>
     </div>
   </div>
 </section>

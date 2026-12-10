@@ -22,7 +22,12 @@ h2 { font-size: clamp(34px, 5.4vw, 72px); }
 h3 { font-size: 22px; letter-spacing: -.02em; line-height: 1.2; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
 .wrap { width: min(100% - 2 * var(--gutter), var(--max)); margin-inline: auto; padding-inline: 0; }
-.label { font: 500 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+/* Kleine Beschriftungen: normale Schrift statt Schreibmaschine, Abschnittstitel mit feiner Linie davor */
+.label { font: 500 14px/1.4 var(--display); letter-spacing: -.005em; color: var(--muted); }
+p.label:not(.note) { display: flex; align-items: center; gap: 14px; color: inherit; opacity: .62; }
+p.label:not(.note)::before { content: ""; flex: none; width: 28px; height: 1px; background: currentColor; opacity: .7; }
+.s-hero.center p.label::before, .s-hero.center p.label::after { content: ""; flex: none; width: 28px; height: 1px; background: currentColor; opacity: .7; }
+.label.note { color: var(--muted); }
 .lead { font-size: clamp(18px, 2vw, 22px); line-height: 1.5; color: var(--muted); max-width: 560px; }
 
 /* Körnung: macht große schwarze Flächen lebendig */
@@ -75,7 +80,7 @@ section { position: relative; padding-block: clamp(72px, 11vw, 150px); }
 .spot::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s; padding: 1px; background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.55), transparent 60%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .spot:hover::after { opacity: 1; }
 
-.pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--line); font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg); width: fit-content; }
+.status { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
 
 /* iPhone */
 .phone { --w: 300px; position: relative; width: var(--w); aspect-ratio: 1179 / 2556; border-radius: calc(var(--w) * .17); padding: calc(var(--w) * .028); background: linear-gradient(145deg, #50505a 0%, #121214 22%, #1c1c20 60%, #4a4a54 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 0 0 calc(var(--w) * .012) #050506, 0 50px 120px -20px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.6); transform-style: preserve-3d; }
@@ -116,8 +121,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 18px 36px; justify-content: 
 footer nav { display: flex; gap: 26px; flex-wrap: wrap; }
 footer a:hover { color: #fff; }
 
+/* Bei ausgeschalteten System-Animationen (z. B. Windows: Animationseffekte aus) bewegt sich die Seite trotzdem,
+   nur Neigen und weiches Scrollen fallen weg */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; } .dot { animation: none; } .tilt, [data-reveal], .btn, .fill .w { transition: none; }
+  html { scroll-behavior: auto; } .tilt { transition: none; }
 }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; padding: 10px 16px; border-radius: 10px; background: #fff; color: #09090B; font-weight: 600; }
 .skip:focus { left: 8px; }
