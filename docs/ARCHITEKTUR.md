@@ -14,7 +14,11 @@ Wiederholung), `server/src/router.ts` (`pickTier`, `resolveTier`, Kontingent-Stu
   und Gedächtnis kommen als zweiter Systemblock danach.
 - **Preise** stehen in `config.pricing` (pro Mio. Tokens), Modellnamen in `config.anthropic.models`; beides per Env änderbar.
 - **Schlüssel:** `ANTHROPIC_API_KEY` oder Einstellungen → Server → Anthropic (verschlüsselt, mit „Testen“).
-- Ohne Claude-Schlüssel gilt weiter der OpenRouter-Weg unten.
+- **Gemini (Überbrückung):** `GEMINI_API_KEY` oder Einstellungen → Server → Gemini. Reihenfolge der Bezahl-Anbieter:
+  Claude → Gemini (`gemini-3.8-flash`, OpenAI-kompatible Schnittstelle, `completeGemini` in `server/src/llm.ts`) → OpenRouter
+  nur als Notfall (Schalter wie oben). Gemini darf Mail-Inhalte bekommen. Nach 402 (Guthaben leer) bzw. 429 macht Gemini kurz Pause.
+- **Vertraulicher Bereich:** `privateScope` (`llm.ts`) macht jede KI-Anfrage darin `private` – z. B. die Antwort auf eine Mail an stella@ (`inbound.ts`).
+- Ohne Claude- und Gemini-Schlüssel gilt weiter der OpenRouter-Weg unten.
 
 ## 0b. Sprachen seit v3 (Paket 2)
 
@@ -71,6 +75,11 @@ Entscheidungen:
 
 - **Kalender** (Paket 7, Kern): `shared/src/calendar.ts` (reine Logik), `GET /api/calendar`, Oberfläche in `web-core/src/calendar/` (Monat, Woche, Tag; Ziehen, Dehnen, Rückgängig). Ersetzt im normalen Stella den Stundenplan.
 - **Abos je Edition** (Paket 14): `PLANS_BY_EDITION`, Überschreibungen je Edition gespeichert, Mengen `flashcards` und `notes` neben `ai_message` und `pro_task` (`quotaFor`, `consumeQuota`). Stripe-Preise je Edition und Plan.
+- **Nutzungsbudget** (12.2026, ersetzt Nachrichten-Limits): je Abo ein KI-Budget pro Woche in echten Kosten (`weeklyBudgetMicroUsd`
+  in `shared/src/plans.ts` = 50 % vom Netto nach USt. und Stripe, vom Jahresabo, ÷ 4,43). `budgetStatus` (`billing.ts`) summiert
+  `llm_cost` seit Montag 00:00 (Zeitzone der Nutzerin; Gemini zum Haiku-Preis), Tagesbremse 1/3, Sonnet nur mit 10 % Rest.
+  `quotaFor` antwortet in Prozent (`limit` 100) mit `reason` limit/day/homework_only/unavailable. Kund:innen sehen nur Prozent
+  und „ca. N× so viel wie …“ (`usageComparison`: Plus gegen Free, Pro/Max gegen Plus); Hinweise bei 75/90 % (`budgetWarningDue`).
 - **Uni** (Paket 11, Plugin): Semester, Kurse, Stundenplan per ICS (Zeitzone der Quelle, wiederkehrende Serien über Sommerzeit), Noten mit gewichtetem Schnitt.
 - **Lernkarten** (Paket 12, Plugin): Stapel und Karten, Wiederholung in Stufen 1/3/7/16/35 Tage (falsch → Stufe 1), Erzeugen mit KI (höchstens 40 Karten je Aufruf, privat, Quote erst nach Erfolg), Abfrage im Chat, Anstoß in der Lernzeit, Zeile im Briefing.
 - **Mitschriften aus Fotos** (Paket 13, Plugin): Tabelle `notes_summaries`, Seiten nacheinander lesen, eine Zusammenfassung, eine Profi-Aufgabe je Mitschrift, Abbrechen räumt auf; weiter als Karten, Prüfungsstoff (Aktion `study_plan.create`) oder über die FreeNotes-Abholung ins Heft.
