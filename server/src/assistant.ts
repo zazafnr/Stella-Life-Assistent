@@ -966,6 +966,7 @@ async function runTool(t: Turn, name: string, args: Record<string, any>): Promis
 function limitReachedText(t: Turn, reason: 'limit' | 'day', planId: PlanId): string {
   const tone = t.user.settings.tone ?? 'nett';
   let text = tr(t.user, `paywall.${reason === 'day' ? 'day' : 'limit'}.${tone}`);
+  if (reason === 'day') text += ` ${tr(t.user, 'paywall.dayOff')}`;
   const next = nextPlan(planId);
   if (next && paywallHintDue(t.user)) {
     // wie viel mehr als das jetzige Abo (ganze Zahl, mindestens 2)

@@ -5,7 +5,7 @@ import SwiftUI
 struct PlanSettingsView: View {
     struct Sub: Codable { var status: String; var provider: String; var currentPeriodEnd: String?; var cancelAt: String? }
     /** Nur Prozent der Woche – nie Beträge oder Nachrichten-Zahlen */
-    struct Usage: Codable { var weekPercent: Int; var resetsAt: String; var dayLimited: Bool; var proHomeworkOnly: Bool }
+    struct Usage: Codable { var weekPercent: Int; var resetsAt: String; var dayPercent: Int; var dayLimited: Bool; var dailyLimitOn: Bool; var proHomeworkOnly: Bool }
     /** „ca. N× so viel wie …“ (Free: nil) */
     struct Compare: Codable { var base: String; var factor: Int }
     struct Limits: Codable {
@@ -60,6 +60,15 @@ struct PlanSettingsView: View {
         .task {
             do { data = try await API.shared.get("/api/billing/status", as: Status.self) } catch { failed = true }
         }
+    }
+
+    /** Tageslimit ein/aus (Einstellung der Nutzerin), danach den Stand neu laden */
+    private func setDailyLimit(_ on: Bool) async {
+        struct Body: Encodable { var dailyLimit: Bool }
+        do {
+            _ = try await API.shared.send("PATCH", "/api/settings", body: Body(dailyLimit: on), as: Me.self)
+            data = try await API.shared.get("/api/billing/status", as: Status.self)
+        } catch { failed = data == nil }
     }
 
     private func name(_ id: String) -> String {
@@ -117,8 +126,23 @@ struct PlanSettingsView: View {
             }
             Text(L("plan.usageWeek", ["percent": d.usage.weekPercent])).font(.system(size: 14)).padding(.top, 6)
             bar(d.usage.weekPercent)
-            Text(d.usage.dayLimited ? L("plan.dayLimited") : L("plan.resetsOn", ["date": date(d.usage.resetsAt)]))
+            Text(L("plan.resetsOn", ["date": date(d.usage.resetsAt)]))
                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
+            if d.usage.dailyLimitOn {
+                Text(L("plan.usageDay", ["percent": d.usage.dayPercent])).font(.system(size: 14)).padding(.top, 4)
+                bar(d.usage.dayPercent)
+                if d.usage.dayLimited {
+                    Text(L("plan.dayLimited")).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                }
+            }
+            Toggle(L("plan.dailyLimit"), isOn: Binding(
+                get: { d.usage.dailyLimitOn },
+                set: { on in Task { await setDailyLimit(on) } }
+            ))
+            .font(.system(size: 14))
+            .tint(Theme.blue)
+            .padding(.top, 4)
+            Text(L("plan.dailyLimitHint")).font(.system(size: 13)).foregroundStyle(Theme.muted)
             Text(L("plan.usageNote")).font(.system(size: 13)).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

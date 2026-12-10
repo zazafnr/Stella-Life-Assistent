@@ -7,7 +7,7 @@ import { Section, useAction } from './ui.tsx';
 interface Status {
   plan: PlanId;
   subscription: { status: string; provider: 'stripe' | 'gift'; currentPeriodEnd: string | null; cancelAt: string | null } | null;
-  usage: { weekPercent: number; resetsAt: string; dayLimited: boolean; weekLimited: boolean; proHomeworkOnly: boolean };
+  usage: { weekPercent: number; resetsAt: string; weekLimited: boolean; dayPercent: number; dayLimited: boolean; dailyLimitOn: boolean; proHomeworkOnly: boolean };
   plans: Plan[];
   /** „ca. N× so viel wie …“ je Abo (Free: null) – nie genaue Zahlen */
   compare: Record<string, { base: PlanId; factor: number } | null>;
@@ -55,13 +55,26 @@ export function PlanSheet() {
 
   return (
     <>
-      <Section title={t('plan.current')}>
+      <Section title={`${t('plan.current')} · ${t('plan.usage')}`}>
         <p><strong>{data.plan === 'free' ? t('plan.free') : cap(data.plan)}</strong>
           {sub?.cancelAt && <span className="muted small"> · {t('plan.endsOn', { date: date(sub.cancelAt) })}</span>}</p>
         {sub?.provider === 'gift' && <p className="small muted">{sub.currentPeriodEnd ? t('plan.giftUntil', { date: date(sub.currentPeriodEnd) }) : t('plan.gift')}</p>}
         <p className="small">{t('plan.usageWeek', { percent: data.usage.weekPercent })}</p>
         {bar(data.usage.weekPercent)}
-        <p className="muted small">{data.usage.dayLimited ? t('plan.dayLimited') : t('plan.resetsOn', { date: new Date(data.usage.resetsAt).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) })}</p>
+        <p className="muted small">{t('plan.resetsOn', { date: new Date(data.usage.resetsAt).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) })}</p>
+        {data.usage.dailyLimitOn && <>
+          <p className="small">{t('plan.usageDay', { percent: data.usage.dayPercent })}</p>
+          {bar(data.usage.dayPercent)}
+          {data.usage.dayLimited && <p className="muted small">{t('plan.dayLimited')}</p>}
+        </>}
+        <label className="check-row"><input type="checkbox" checked={data.usage.dailyLimitOn} onChange={(e) => {
+          const on = e.target.checked;
+          void run(async () => {
+            await api('/api/settings', { method: 'PATCH', json: { dailyLimit: on } });
+            setData(await api<Status>('/api/billing/status'));
+          }, '');
+        }} /> {t('plan.dailyLimit')}</label>
+        <p className="muted small">{t('plan.dailyLimitHint')}</p>
         <p className="muted small">{t('plan.usageNote')}</p>
         {data.canManage && <button type="button" className="btn secondary" disabled={busy} onClick={() => void portal()}>{t('plan.manage')}</button>}
       </Section>

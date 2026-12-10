@@ -142,6 +142,9 @@ export function budgetSpent(userId: string, fromDay: string): number {
     : r.cost), 0);
 }
 
+/** Wer das Budget abfragt: Zeitzone für die Woche, Einstellungen für das Tageslimit (fehlt = an) */
+type BudgetUser = Pick<User, 'id' | 'timeZone'> & { settings?: Pick<User['settings'], 'dailyLimit'> };
+
 export interface BudgetStatus {
   /** Wochenbudget in Mikro-Dollar (nur für Owner/Tests – Kund:innen sehen nie Beträge) */
   budget: number;
@@ -149,7 +152,11 @@ export interface BudgetStatus {
   daySpent: number;
   /** 0–100, ganze Zahl */
   weekPercent: number;
-  /** Tagesbremse erreicht (Woche noch nicht leer) */
+  /** Anteil vom Tageslimit (1/3 der Woche), 0–100 */
+  dayPercent: number;
+  /** Tageslimit eingeschaltet (Einstellung der Nutzerin, Standard an) */
+  dailyLimitOn: boolean;
+  /** Tageslimit erreicht (Woche noch nicht leer) */
   dayLimited: boolean;
   /** Wochenbudget leer */
   weekLimited: boolean;
@@ -157,7 +164,7 @@ export interface BudgetStatus {
   resetsAt: string;
 }
 
-export function budgetStatus(user: Pick<User, 'id' | 'timeZone'>, at = new Date()): BudgetStatus {
+export function budgetStatus(user: BudgetUser, at = new Date()): BudgetStatus {
   const plan = planOf(user);
   const budget = weeklyBudgetMicroUsd(plan, config.pricing.eurPerUsd);
   const start = weekStartOf(user, at);
@@ -167,10 +174,14 @@ export function budgetStatus(user: Pick<User, 'id' | 'timeZone'>, at = new Date(
   const utcDay = at.toISOString().slice(0, 10);
   const daySpent = budgetSpent(user.id, localDay < utcDay ? localDay : utcDay);
   const weekLimited = weekSpent >= budget;
+  const dayCap = budget * Math.min(1, budgetSettings.dailyShare);
+  const dailyLimitOn = user.settings?.dailyLimit !== false;
   return {
     budget, weekSpent, daySpent,
     weekPercent: Math.min(100, Math.round((weekSpent / Math.max(budget, 1)) * 100)),
-    dayLimited: !weekLimited && budgetSettings.dailyShare < 1 && daySpent >= budget * budgetSettings.dailyShare,
+    dayPercent: Math.min(100, Math.round((daySpent / Math.max(dayCap, 1)) * 100)),
+    dailyLimitOn,
+    dayLimited: !weekLimited && dailyLimitOn && budgetSettings.dailyShare < 1 && daySpent >= dayCap,
     weekLimited,
     resetsAt: zonedToUtc(addDays(start, 7), '00:00', tzOf(user)).toISOString(),
   };
@@ -205,7 +216,7 @@ export function quotaFor(user: User, kind: QuotaKind, opts: { homework?: boolean
 }
 
 /** Hinweis bei 75 % und 90 % – je Schwelle einmal pro Woche. Gibt die erreichte Schwelle zurück (oder null). */
-export function budgetWarningDue(user: Pick<User, 'id' | 'timeZone'>): 75 | 90 | null {
+export function budgetWarningDue(user: BudgetUser): 75 | 90 | null {
   const b = budgetStatus(user);
   if (b.weekLimited) return null;
   const level = b.weekPercent >= 90 ? 90 : b.weekPercent >= 75 ? 75 : null;
@@ -225,7 +236,8 @@ export function usageOverview(user: User) {
   const plan = planOf(user);
   const b = budgetStatus(user);
   return {
-    weekPercent: b.weekPercent, resetsAt: b.resetsAt, dayLimited: b.dayLimited, weekLimited: b.weekLimited,
+    weekPercent: b.weekPercent, resetsAt: b.resetsAt, weekLimited: b.weekLimited,
+    dayPercent: b.dayPercent, dayLimited: b.dayLimited, dailyLimitOn: b.dailyLimitOn,
     proHomeworkOnly: plan.limits.proTasksHomeworkOnly,
   };
 }

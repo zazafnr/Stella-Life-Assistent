@@ -150,7 +150,7 @@ test('Budget leer: freundlicher Hinweis ohne Zahlen, Kurznotizen gehen weiter, U
   assert.equal((await handleChat(lena(), 'Eine weitere freie Frage ohne Schlagwort', 'fr19')).messages.at(-1)!.text, 'Antwort von Haiku');
   // Kund:innen sehen nur Prozent
   const usage = billing.usageOverview(lena());
-  assert.deepEqual(Object.keys(usage).sort(), ['dayLimited', 'proHomeworkOnly', 'resetsAt', 'weekLimited', 'weekPercent']);
+  assert.deepEqual(Object.keys(usage).sort(), ['dailyLimitOn', 'dayLimited', 'dayPercent', 'proHomeworkOnly', 'resetsAt', 'weekLimited', 'weekPercent']);
 });
 
 test('Tagesbremse: höchstens ein Drittel der Woche an einem Tag', async () => {
@@ -162,6 +162,12 @@ test('Tagesbremse: höchstens ein Drittel der Woche an einem Tag', async () => {
   assert.equal(s.weekLimited, false);
   const r = await handleChat(ben(), 'Eine freie Frage ohne Schlagwort', 'day1');
   assert.match(r.messages.at(-1)!.text, /Für heute mache ich mit der KI Pause/);
+  assert.equal(s.dayPercent, 100);
+  // die Nutzerin kann das Tageslimit ausschalten – dann gilt nur die Woche
+  updateUserSettings(ben().id, { dailyLimit: false });
+  assert.equal(billing.budgetStatus(ben()).dayLimited, false);
+  assert.equal((await handleChat(ben(), 'Noch eine freie Frage ohne Schlagwort', 'day2')).messages.at(-1)!.text, 'Antwort von Haiku');
+  updateUserSettings(ben().id, { dailyLimit: true });
   // gestern verbraucht zählt nicht für heute
   db.prepare("UPDATE llm_cost SET day = '2020-01-01' WHERE user_id = ?").run(ben().id);
   assert.equal(billing.budgetStatus(ben()).dayLimited, false);
