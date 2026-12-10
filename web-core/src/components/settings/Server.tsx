@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../store.ts';
 import { Section, useAction } from './ui.tsx';
-import { WEATHER_TYPES, isWeatherType } from '@stella/shared';
+import { WEATHER_TYPES, isWeatherType, netMonthlyCents, weeklyBudgetMicroUsd, WEEKS_PER_MONTH, type Plan } from '@stella/shared';
 import { forceWeather, forcedWeather } from '../../weather.ts';
 
 type Name = 'anthropic' | 'gemini' | 'groq' | 'openrouter' | 'smtp' | 'stripe' | 'telegram';
@@ -174,7 +174,10 @@ function StripeCard({ status, onChange }: { status: KeyStatus; onChange: (k: Key
   );
 }
 
-interface PlanRow { id: string; priceCents: number; limits: { aiMessagesPerDay: number; proTasksPerMonth: number; mailboxes: number } }
+type PlanRow = Plan;
+
+/** Automatisches Wochenbudget (50 % vom Netto) in US-Cent – zum Vergleich neben dem Eingabefeld */
+const autoBudgetCents = (p: Plan) => weeklyBudgetMicroUsd({ ...p, limits: { ...p.limits, weeklyBudgetMicroUsd: 0 } }) / 10_000;
 
 /** Limits der Abos ändern (ohne Deploy) und Abos schenken */
 function PlansAdmin() {
@@ -183,17 +186,24 @@ function PlansAdmin() {
   const [gift, setGift] = useState({ email: '', plan: 'plus', days: '30' });
   useEffect(() => { api<{ effective: PlanRow[] }>('/api/admin/plans').then((r) => setPlans(r.effective)).catch(() => {}); }, []);
   if (!plans) return null;
-  const set = (id: string, key: 'aiMessagesPerDay' | 'proTasksPerMonth' | 'mailboxes', v: string) =>
-    setPlans(plans.map((p) => (p.id === id ? { ...p, limits: { ...p.limits, [key]: Number(v) || 0 } } : p)));
+  const set = (id: string, key: 'weeklyBudgetMicroUsd' | 'mailboxes', v: string) =>
+    setPlans(plans.map((p) => (p.id === id ? { ...p, limits: { ...p.limits, [key]: Math.round(Number(v.replace(',', '.')) || 0) } } : p)));
+  // Mindest-Marge, wenn jemand jede Woche 100 % ausschöpft (Budget in $ → € mit 0,92)
+  const margin = (p: Plan) => {
+    const net = netMonthlyCents(p);
+    if (!net) return null;
+    const spend = (weeklyBudgetMicroUsd(p) / 10_000) * 0.92 * WEEKS_PER_MONTH;
+    return Math.round((1 - spend / net) * 100);
+  };
   return (
     <>
       <Section title="Abos und Limits">
-        <p className="muted small">Gilt sofort, ohne Neustart. Startwerte stehen in shared/src/plans.ts; hier eingetragene Zahlen überschreiben sie.</p>
+        <p className="muted small">Gilt sofort, ohne Neustart. KI-Budget pro Woche in US-Cent; 0 = automatisch (50 % vom Netto nach USt. und Stripe, vom Jahresabo). Kund:innen sehen nur Prozent.</p>
         {plans.map((p) => (
           <div key={p.id} className="form-grid two">
-            <strong style={{ gridColumn: '1 / -1' }}>{p.id}</strong>
-            <label>KI-Nachrichten/Tag<input inputMode="numeric" value={p.limits.aiMessagesPerDay} onChange={(e) => set(p.id, 'aiMessagesPerDay', e.target.value)} /></label>
-            <label>Profi-Aufgaben/Monat<input inputMode="numeric" value={p.limits.proTasksPerMonth} onChange={(e) => set(p.id, 'proTasksPerMonth', e.target.value)} /></label>
+            <strong style={{ gridColumn: '1 / -1' }}>{p.id}{margin(p) !== null && <span className="muted small"> · Marge mindestens {margin(p)} %</span>}</strong>
+            <label>KI-Budget/Woche (US-Cent, 0 = auto: {autoBudgetCents(p).toFixed(1)})
+              <input inputMode="decimal" value={p.limits.weeklyBudgetMicroUsd / 10_000} onChange={(e) => set(p.id, 'weeklyBudgetMicroUsd', String(Number(e.target.value.replace(',', '.')) * 10_000))} /></label>
             <label>Postfächer (999 = unbegrenzt)<input inputMode="numeric" value={p.limits.mailboxes} onChange={(e) => set(p.id, 'mailboxes', e.target.value)} /></label>
           </div>
         ))}
