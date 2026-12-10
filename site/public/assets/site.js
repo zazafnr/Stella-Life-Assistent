@@ -89,8 +89,11 @@
     };
     size();
     for (var s = 0; s < (reduce ? 260 : 170); s++) step();
-    if (!reduce) {
-      var loop = function () { if (run) step(); requestAnimationFrame(loop); };
+    // Auch bei „Bewegung reduzieren“ (z. B. Windows: Animationseffekte aus – Chrome meldet das) bewegen sich die Linien,
+    // dann nur ruhig: jedes dritte Bild statt jedem
+    {
+      var f = 0, every = reduce ? 3 : 1;
+      var loop = function () { if (run && (f++ % every === 0)) step(); requestAnimationFrame(loop); };
       new IntersectionObserver(function (es) { run = es[0].isIntersecting; }).observe(cv);
       cv.parentElement.addEventListener('pointermove', function (e) { var r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
       cv.parentElement.addEventListener('pointerleave', function () { mx = my = -999; });
