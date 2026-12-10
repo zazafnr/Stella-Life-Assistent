@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=5eea0ca8f2">
-<script src="/assets/site.js?v=7ffdbf6776" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=a38a8a48a0">
+<script src="/assets/site.js?v=7cc8cd481a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,10 +33,10 @@
 </div></header>
 
 <main id="main">
-<section class="hero s-hero" aria-labelledby="h-hero" data-tilt-host>
+<section class="hero s-hero center" aria-labelledby="h-hero">
   <canvas aria-hidden="true"></canvas>
-  <div class="wrap s-hero-grid">
-    <div>
+  <div class="wrap">
+    <div class="s-hero-copy">
       <p class="label" style="margin-bottom:28px">Stella · AI personal assistant</p>
       <h1 id="h-hero">Let Stella<br>handle it.</h1>
       <p class="lead">Stella is an assistant for your whole day. Write or speak, and she plans it, reminds you, sorts your mail, finds the restaurant and keeps track of your goals. On iPhone, desktop, web and Telegram.</p>
@@ -44,14 +44,26 @@
         <a class="btn" href="https://stella.evolsior.com">Open Stella <span class="arrow">→</span></a>
         <a class="btn ghost" href="#life">See what she does</a>
       </div>
-      <p class="label" style="margin-top:36px"><i class="dot"></i>&nbsp; Live with invite codes · Web and Windows today, iPhone in preview</p>
+      <span class="status"><i class="dot"></i>Live with invite codes. Web and Windows today, iPhone in preview.</span>
     </div>
-    <div class="s-stage" aria-hidden="true">
-      <div class="halo"></div>
-      <div class="chip c1"><b>Mon 08:00</b> Take out the bins<small>Repeats weekly</small></div>
-      <div class="chip c2"><b>3 of 3</b> Runs this week<small>Goal reached</small></div>
-      <div class="chip c3"><b>19:00</b> Send the quarterly report<small>Reminder tonight</small></div>
-      <div class="phone tilt" style="--w:320px"><div class="screen" style="background-image:var(--img-goals)"><span class="shine"></span></div></div>
+    <div class="s-stage">
+      <div class="try" aria-label="Example sentences">
+        <p class="try-h">Try it. Tap a sentence:</p>
+        <button type="button" data-say="0" data-for="hero-phone">Remind me every Monday at 8 to take out the bins.</button>
+        <button type="button" data-say="1" data-for="hero-phone">The quarterly report is due Friday. I need about three hours.</button>
+        <button type="button" data-say="2" data-for="hero-phone">Anything important in my mail?</button>
+        <button type="button" data-say="3" data-for="hero-phone">Find an Italian place for Friday at eight.</button>
+      </div>
+      <div class="s-phone">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="hero-phone" data-app="stella" data-auto data-chips="hero-chips" style="--w:330px" aria-label="Stella app, live preview"></div>
+      </div>
+      <div class="chips" id="hero-chips" aria-hidden="true">
+        <p class="chips-h">What Stella just did</p>
+        <div class="chip"><span class="ci"><b>Mon 08:00</b> Take out the bins<small>Repeats weekly</small></span></div>
+        <div class="chip"><span class="ci"><b>3 of 3</b> Runs this week<small>Goal reached</small></span></div>
+        <div class="chip"><span class="ci"><b>19:00</b> Call Mum<small>Reminder tonight</small></span></div>
+      </div>
     </div>
   </div>
 </section>
@@ -96,13 +108,6 @@
       <li><span class="n">02</span><h3>She handles it</h3><p>Reminders, appointments, lists, mail, plans. Quick things run without AI, harder things use a large language model.</p></li>
       <li><span class="n">03</span><h3>You stay in charge</h3><p>She asks first, tells you afterwards or just does it, per area. One tap undoes any action.</p></li>
     </ol>
-    <div class="demo spot" id="demo" data-reveal>
-      <div class="demo-top label"><span class="d"></span><span class="d"></span><span class="d"></span><span style="margin-left:10px">Chat with Stella</span></div>
-      <div class="demo-body" id="demo-body" aria-live="polite"></div>
-      <div class="demo-tags" id="demo-tags">
-        <button type="button" data-i="0">Reminders</button><button type="button" data-i="1">Goals</button><button type="button" data-i="2">Deadlines</button><button type="button" data-i="3">Shopping</button><button type="button" data-i="4">Restaurants</button>
-      </div>
-    </div>
     <p class="label note" data-reveal>Stella speaks English, Deutsch, Español, Français, Italiano, Português, Türkçe and Polski.</p>
   </div>
 </section>
@@ -112,50 +117,31 @@
     <div class="head" data-reveal>
       <p class="label">Features</p>
       <h2 id="h-life">Everything that<br>needs remembering.</h2>
+      <p class="show-hint">The phone is live. Tap around in it.</p>
     </div>
     <div class="show-grid">
       <div class="show-list">
-        <article class="show-item" data-shot="0">
-          <p class="label">Goals</p><h3>Progress without pressure.</h3>
-          <p>“I want to run three times a week.” Stella counts along, checks in at the time you pick and finds room in your week. No streaks, no badges, no guilt.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-goals)"></div></div>
+        <article class="show-item" data-tab="chat" data-play="4">
+          <p class="label">Chat and voice</p><h3>Say it once. She handles it.</h3>
+          <p>Type, talk or send a photo, in the app, on the web, on your desktop or in Telegram. Stella answers in a line and shows what she did as a small card. One tap confirms it or takes it back.</p>
+          <div class="show-mobile"><div class="phone live" data-app="stella" data-start="4" style="--w:260px"></div></div>
         </article>
-        <article class="show-item" data-shot="1">
-          <p class="label">Transparency</p><h3>See everything she does.</h3>
-          <p>One page lists every reminder, routine and automation. Switch any of them off, change the time, or undo what Stella just did.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-plan)"></div></div>
+        <article class="show-item" data-tab="planner">
+          <p class="label">Planner and calendar</p><h3>Your week, planned for you.</h3>
+          <p>Appointments, deadlines and to-dos in one place, by day, week or month. Tap “Plan my week” and Stella spreads the work across your free time, with breaks and a daily limit. Untick a block to leave it out.</p>
+          <div class="show-mobile"><div class="phone live" data-app="stella" data-tab="planner" style="--w:260px"></div></div>
         </article>
-        <article class="show-item" data-shot="2">
-          <p class="label">Plans</p><h3>Know what you use.</h3>
-          <p>The app shows your plan, how much of this week&rsquo;s usage you have used as a simple percentage, when it resets, and what the other plans add.</p>
-          <div class="show-mobile phone" style="--w:240px"><div class="screen" style="background-image:var(--img-plans)"></div></div>
+        <article class="show-item" data-tab="inbox">
+          <p class="label">Inbox</p><h3>Mail, sorted before you look.</h3>
+          <p>Connect Gmail or iCloud. What matters rises to the top with a one-line summary, newsletters move aside, ads go to the bin. Deadlines land in your planner, and replies are drafted but only sent when you say yes.</p>
+          <div class="show-mobile"><div class="phone live" data-app="stella" data-tab="inbox" style="--w:260px"></div></div>
         </article>
       </div>
-      <div class="show-sticky" aria-hidden="true">
-        <div class="halo"></div>
-        <div class="phone" style="--w:330px">
-          <div class="screen stack">
-            <div class="layer on" style="background-image:var(--img-goals)"></div>
-            <div class="layer" style="background-image:var(--img-plan)"></div>
-            <div class="layer" style="background-image:var(--img-plans)"></div>
-            <span class="shine"></span>
-          </div>
-        </div>
+      <div class="show-sticky">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="show-phone" data-app="stella" style="--w:300px" aria-label="Stella app, live preview"></div>
       </div>
     </div>
-  </div>
-</section>
-
-<section class="weather" aria-labelledby="h-weather">
-  <div class="wrap weather-grid">
-    <div data-reveal>
-      <p class="label" style="margin-bottom:24px">Atmosphere</p>
-      <h2 id="h-weather">The sky behind<br>your chat is real.</h2>
-      <p class="lead" style="margin-top:22px">Stella shows the weather outside as a living scene behind the conversation. Calm mode and off are one tap away. The scenes run on iPhone and in the Windows app.</p>
-    </div>
-    <ul class="wx-list" data-reveal aria-label="Weather scenes">
-      <li>Clear sky</li><li>Moon and stars</li><li>Clouds</li><li>Fog</li><li>Rain on the glass</li><li>Thunder</li><li>Snow</li><li>Night</li>
-    </ul>
   </div>
 </section>
 
@@ -166,17 +152,14 @@
       <h2 id="h-also">Small things,<br>handled quietly.</h2>
     </div>
     <ul class="caps">
-      <li data-reveal><span class="label">Chat &amp; voice</span><h3>Plain words in, done out.</h3><p>“Remind me in two hours to call Mum.” “Report due Friday.” Stella answers in a line and a card you can confirm or undo. Tap the mic to speak, she cleans up the transcript.</p></li>
-      <li data-reveal><span class="label">Briefing</span><h3>Your day on one page.</h3><p>What is due, tomorrow's lessons, your steps, goals and the mail that matters. In the morning Stella adds the weather and a few headlines.</p></li>
-      <li data-reveal><span class="label">Planner</span><h3>Plans your week for you.</h3><p>Deadlines and to-dos go in. Stella spreads the work across your free time, with breaks and a daily limit. Untick a block to leave it out.</p></li>
-      <li data-reveal><span class="label">Inbox</span><h3>Mail, sorted before you look.</h3><p>Connect Gmail or iCloud. Important mail rises to the top, promotions go to the bin, deadlines land in your planner. Replies are drafted and only sent when you say yes.</p></li>
-      <li data-reveal><span class="label">Calendar</span><h3>Month, week, day.</h3><p>All your appointments, deadlines and routines on one calendar. Drag to move, stretch to resize, undo with one tap. Subscribe to your other calendars with an ICS link.</p></li>
+      <li data-reveal><span class="label">Briefing</span><h3>Your day on one page.</h3><p>What is due, your steps, goals and the mail that matters. In the morning Stella adds the weather and a few headlines.</p></li>
+      <li data-reveal><span class="label">Goals</span><h3>Progress without pressure.</h3><p>“I want to run three times a week.” Stella counts along, checks in at the time you pick and finds room in your week. No streaks, no badges, no guilt.</p></li>
+      <li data-reveal><span class="label">Transparency</span><h3>See everything she does.</h3><p>One page lists every reminder, routine and automation. Switch any of them off, change the time, or undo what Stella just did.</p></li>
       <li data-reveal><span class="label">Telegram</span><h3>Message her anywhere.</h3><p>Link Stella to Telegram once. Text, voice notes and photos work like in the app, and her answers arrive with Yes, No and Undo buttons.</p></li>
       <li data-reveal><span class="label">Errands</span><h3>Reminders that know the shop.</h3><p>“Buy flowers after work.” Stella reminds you at the right time and shows florists nearby. Your exact location is never stored.</p></li>
       <li data-reveal><span class="label">Restaurants</span><h3>Find, check, book.</h3><p>Ask for an Italian place Friday at eight. Stella lists what is open at that time, how far it is and where to book. If she cannot tell whether there is a table, she says so.</p></li>
       <li data-reveal><span class="label">News</span><h3>Three headlines, not a feed.</h3><p>Pick topics and countries, or your favourite paper. A neutral one-line summary of each story in your morning briefing, with a link to the source.</p></li>
       <li data-reveal><span class="label">Screen time</span><h3>Limits you set yourself.</h3><p>Name a goal such as “TikTok, 30 minutes”. On iPhone, Stella nudges you at half, 80 % and the limit, in the tone you chose. Only the goal and the threshold reach Stella, never which apps you use.</p></li>
-      <li data-reveal><span class="label">Routine</span><h3>Every Monday, forever.</h3><p>Repeating reminders carry on by themselves and pause or stop with one switch. Evening reminders arrive when you set them.</p></li>
       <li data-reveal><span class="label">Memory</span><h3>She remembers, you edit.</h3><p>Stella keeps notes such as who is who and when you train. One page shows everything she knows about you, to view, change or delete.</p></li>
       <li data-reveal><span class="label">Tone</span><h3>Nice, cheeky or cool.</h3><p>Choose how Stella writes to you. Every message, reminder and mail follows your tone, in your language.</p></li>
       <li data-reveal><span class="label">Desktop</span><h3>Made for a big screen.</h3><p>The Windows app and the web version have their own layout: sidebar, week board, quick search with Ctrl+K and detail panels. Not a phone stretched wide.</p></li>
@@ -224,7 +207,7 @@
       <h2 id="h-cta">Hand it over.</h2>
       <p class="lead">Stella is open with invite codes. Open the app, or ask us for an invite.</p>
       <div class="actions"><a class="btn" href="https://stella.evolsior.com">Open Stella <span class="arrow">→</span></a><a class="btn ghost" href="mailto:support@evolsior.com?subject=Stella%20invite">Request an invite</a></div>
-      <p class="label" style="margin-top:28px">In school, an apprenticeship or at university? <a class="link" href="/stella-students">Meet Stella for Students <span class="arrow">→</span></a></p>
+      <p class="label note" style="margin-top:28px">In school, an apprenticeship or at university? <a class="link" href="/stella-students">Meet Stella for Students <span class="arrow">→</span></a></p>
     </div>
   </div>
 </section>

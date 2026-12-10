@@ -17,10 +17,22 @@ Statische Seite (kein Framework). Quellen in `site-src/`, gebaut nach `site/publ
 2. `python3 scripts/build-site.py` – baut `site/public/`.
 3. `site/` committen und nach `main` pushen. Cloudflare veröffentlicht automatisch.
 
-Die Seite von Stella for Students hat noch keine iPhone-Bilder (sie kommen mit der iOS-App); bis dahin zeigt sie Chips statt Telefon. Die Preise dort stehen in `shared/src/plans.ts` (`PLANS_BY_EDITION.students`) und müssen mit der Seite übereinstimmen.
+Die Preise der Students-Seite stehen in `shared/src/plans.ts` (`PLANS_BY_EDITION.students`) und müssen mit der Seite übereinstimmen.
 
-Die iPhone-Bilder (`site/public/assets/stella/*.jpg`, 1179×2556, mit Statusleiste) entstehen aus der Web-App mit Demo-Daten
-(`server/scripts/demo-seed.ts`). Die App spricht Deutsch, die Bilder sind für die englische Seite übersetzt.
+## Live-Handy (statt Screenshots)
+
+Alle Handys auf der Website sind die Stella-App in HTML nachgebaut und klickbar (`site-src/phone.js`, `site-src/phone.css`;
+Farben und Formen aus `ios/Stella.swiftpm/Design/Theme.swift`). Der Build hängt sie an `site.css` bzw. vor `stella.js` an `site.js`.
+
+- **Einbinden:** `<div class="phone live" data-app="stella|students">`. `data-tab` = Startansicht (`chat`, `planner`, `inbox`, `today`, `goals`/`learn`),
+  `data-auto` = spielt die Beispiel-Chats nacheinander ab, solange das Handy zu sehen ist, `data-start="n"` = einmal Beispiel n,
+  `data-chips="id"` = Container mit `.chip`, die Stellas Aktionen zeigen (Hero). Knöpfe mit `data-say="n" data-for="<handy-id>"` starten ein Beispiel von außen.
+- **Chat:** Text wird ins Eingabefeld getippt, Stella antwortet Wort für Wort, darunter die Aktionskarte (Done/Undo bzw. Yes/No).
+  Inhalte (englisch) im Objekt `APPS` in `phone.js`: Beispiele, Planer-Tage, Inbox, Heute, Karteikarten.
+- **Features-Teil:** `.show-item` mit `data-tab` (und optional `data-play`) schaltet das Handy in `.show-sticky` um (`stella.js`).
+- **Bewegung:** Hero-Linien, Handys, Einblenden und Film laufen auch bei `prefers-reduced-motion` (Windows: Animationseffekte aus),
+  nur das Neigen zum Cursor bleibt dann aus (Entscheidung des Owners).
+- Die alten Bilder unter `site/public/assets/stella/` und `assets/students/` werden nicht mehr angezeigt.
 
 ## Film
 
@@ -32,7 +44,7 @@ Die Stella-Seite zeigt direkt nach dem Hero die Sektion „Film“ (`#film`; Que
 - **Versionierung:** `/assets/*` wird ein Jahr gecacht (`_headers`, `immutable`). Ein neuer Schnitt bekommt deshalb einen neuen Namen
   (nächster: `stella-film-3.mp4` / `.jpg`), dann die beiden Pfade in `stella.body.html` (`poster` und `<source>`) anpassen. Alte Datei danach löschen.
 - **Verhalten:** stumme Vorschau in Schleife, solange der Rahmen zu ≥ 50 % sichtbar ist; „Watch with sound“ startet mit Ton von vorn.
-  Bei `prefers-reduced-motion` oder Datensparmodus kein Autoplay, nur Vorschaubild mit Play-Knopf. `preload="none"`: Das Video lädt erst beim Abspielen.
+  Im Datensparmodus kein Autoplay (`prefers-reduced-motion` stoppt es nicht mehr, siehe „Live-Handy“ → Bewegung), nur Vorschaubild mit Play-Knopf. `preload="none"`: Das Video lädt erst beim Abspielen.
   Ohne JS bleibt der normale Browser-Player.
 - **Worker für Byte-Ranges:** Workers Static Assets beantworten Range-Anfragen mit 200 und der ganzen Datei, Safari spielt so kein Video ab.
   Darum läuft `site/worker.js` vor den statischen Dateien, aber nur für `/assets/video/*` (`assets.run_worker_first` in `site/wrangler.jsonc`):

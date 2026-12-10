@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=5eea0ca8f2">
-<script src="/assets/site.js?v=7ffdbf6776" defer></script>
+<link rel="stylesheet" href="/assets/site.css?v=a38a8a48a0">
+<script src="/assets/site.js?v=7cc8cd481a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -43,11 +43,6 @@
       <a class="btn" href="/stella">Explore Stella <span class="arrow">→</span></a>
       <a class="btn ghost" href="#company">Our approach</a>
     </div>
-    <div class="meta label">
-      <span><i class="dot"></i>Stella · Live, invite only</span>
-      <span><i class="dot"></i>Stella for Students · Live, invite only</span>
-      <span><i class="dot off"></i>Next app · In development</span>
-    </div>
   </div>
 </section>
 
@@ -58,49 +53,37 @@
       <h2 id="h-apps">Everything we ship,<br>in one place.</h2>
     </div>
 
-    <article class="spot feature" data-reveal data-tilt-host>
-      <div class="feature-copy">
-        <span class="pill"><i class="dot"></i>Live · Invite only</span>
-        <h3 class="feature-name">Stella</h3>
+    <article class="app-row" data-reveal>
+      <div class="app-copy">
+        <span class="status"><i class="dot"></i>Live with invite codes</span>
+        <h3 class="app-name">Stella</h3>
         <p class="lead">A personal assistant for everyday life and work. Plans, calendar, reminders, mail, errands, goals and money, handled in one conversation.</p>
-        <ul class="ticks label">
-          <li>Plans and reminders</li><li>Mail, sorted</li><li>Goals and spending</li>
-        </ul>
+        <ul class="app-tags"><li>Plans and reminders</li><li>Mail, sorted</li><li>Goals and spending</li></ul>
         <a class="link" href="/stella">Discover Stella <span class="arrow">→</span></a>
       </div>
-      <div class="feature-visual" aria-hidden="true">
-        <div class="glow"></div>
-        <div class="phone tilt" style="--w:300px"><div class="screen" style="background-image:var(--img-goals)"><span class="shine"></span></div></div>
+      <div class="app-visual">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="home-stella" data-app="stella" data-auto style="--w:300px" aria-label="Stella app, live preview"></div>
       </div>
     </article>
 
-    <article class="spot feature students" data-reveal data-tilt-host>
-      <div class="feature-copy">
-        <span class="pill"><i class="dot"></i>Live · Invite only</span>
-        <h3 class="feature-name">Stella for Students</h3>
+    <article class="app-row students flip" data-reveal>
+      <div class="app-copy">
+        <span class="status"><i class="dot"></i>Live with invite codes</span>
+        <h3 class="app-name long">Stella<span>for Students</span></h3>
         <p class="lead">For school, apprenticeship and university. Timetable with cancellations, homework on autopilot, exams with a study plan, flashcards and notes from photos.</p>
-        <ul class="ticks label">
-          <li>Homework and exams</li><li>Flashcards that come back</li><li>Semester and grades</li>
-        </ul>
+        <ul class="app-tags"><li>Homework and exams</li><li>Flashcards that come back</li><li>Semester and grades</li></ul>
         <a class="link" href="/stella-students">Discover Stella for Students <span class="arrow">→</span></a>
       </div>
-      <div class="feature-visual" aria-hidden="true">
-        <div class="glow"></div>
-        <div class="phone tilt" style="--w:300px"><div class="screen" style="background-image:var(--img-s-learn)"><span class="shine"></span></div></div>
+      <div class="app-visual">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="phone live" id="home-students" data-app="students" data-auto style="--w:300px" aria-label="Stella for Students app, live preview"></div>
       </div>
     </article>
 
-    <div class="next-grid">
-      <article class="spot ghost-card" data-reveal>
-        <span class="pill"><i class="dot off"></i>In development</span>
-        <h3>The next app is taking shape.</h3>
-        <p class="muted-p">Same care, new problem. We will show it here when it is ready.</p>
-      </article>
-      <article class="spot ghost-card" data-reveal>
-        <span class="pill"><i class="dot off"></i>Open door</span>
-        <h3>Got an idea worth building?</h3>
-        <a class="link" href="mailto:team@evolsior.com">team@evolsior.com <span class="arrow">→</span></a>
-      </article>
+    <div class="idea" data-reveal>
+      <p>More is on the way. <span>Got an idea worth building?</span></p>
+      <a class="link" href="mailto:team@evolsior.com">team@evolsior.com <span class="arrow">→</span></a>
     </div>
   </div>
 </section>
