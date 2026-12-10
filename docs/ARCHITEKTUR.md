@@ -14,7 +14,11 @@ Wiederholung), `server/src/router.ts` (`pickTier`, `resolveTier`, Kontingent-Stu
   und Gedächtnis kommen als zweiter Systemblock danach.
 - **Preise** stehen in `config.pricing` (pro Mio. Tokens), Modellnamen in `config.anthropic.models`; beides per Env änderbar.
 - **Schlüssel:** `ANTHROPIC_API_KEY` oder Einstellungen → Server → Anthropic (verschlüsselt, mit „Testen“).
-- Ohne Claude-Schlüssel gilt weiter der OpenRouter-Weg unten.
+- **Gemini (Überbrückung):** `GEMINI_API_KEY` oder Einstellungen → Server → Gemini. Reihenfolge der Bezahl-Anbieter:
+  Claude → Gemini (`gemini-3.8-flash`, OpenAI-kompatible Schnittstelle, `completeGemini` in `server/src/llm.ts`) → OpenRouter
+  nur als Notfall (Schalter wie oben). Gemini darf Mail-Inhalte bekommen. Nach 402 (Guthaben leer) bzw. 429 macht Gemini kurz Pause.
+- **Vertraulicher Bereich:** `privateScope` (`llm.ts`) macht jede KI-Anfrage darin `private` – z. B. die Antwort auf eine Mail an stella@ (`inbound.ts`).
+- Ohne Claude- und Gemini-Schlüssel gilt weiter der OpenRouter-Weg unten.
 
 ## 0b. Sprachen seit v3 (Paket 2)
 

@@ -4,12 +4,13 @@ import { Section, useAction } from './ui.tsx';
 import { WEATHER_TYPES, isWeatherType } from '@stella/shared';
 import { forceWeather, forcedWeather } from '../../weather.ts';
 
-type Name = 'anthropic' | 'groq' | 'openrouter' | 'smtp' | 'stripe' | 'telegram';
+type Name = 'anthropic' | 'gemini' | 'groq' | 'openrouter' | 'smtp' | 'stripe' | 'telegram';
 interface KeyStatus { set: boolean; source: 'env' | 'app' | null; lastOk: string | null; lastError: string | null }
 type Keys = Record<Name, KeyStatus>;
 
 const TITLES: Record<Name, { title: string; hint: string; field: string }> = {
   anthropic: { title: 'Anthropic-API-Key (Claude)', hint: 'Claude Haiku erledigt fast alles, Claude Sonnet nur schwere Aufgaben. Key aus console.anthropic.com; dort bitte ein Ausgabenlimit setzen.', field: 'sk-ant-…' },
+  gemini: { title: 'Gemini-API-Key (Google)', hint: 'Überbrückung, solange das Google-Guthaben reicht: springt ein, wenn kein Claude-Key gesetzt ist oder Claude ausfällt. Key aus Google AI Studio (aistudio.google.com) – dort muss das Projekt Guthaben haben.', field: 'AIza… / AQ.…' },
   groq: { title: 'Groq-API-Key', hint: 'Mails einordnen, Chat-Titel und Sprachnachrichten. Kostenlos erhältlich auf console.groq.com.', field: 'gsk_…' },
   openrouter: { title: 'OpenRouter-API-Key', hint: 'Für Chat und Planer. Ohne Eintrag hier gilt der Schlüssel aus der Server-Umgebung.', field: 'sk-or-…' },
   stripe: { title: 'Stripe (Bezahlung der Abos)', hint: 'Geheimer Schlüssel (sk_…) und Webhook-Geheimnis (whsec_…). Webhook-URL in Stripe: https://stella.evolsior.com/api/billing/webhook – Ereignisse: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted.', field: '' },
@@ -30,7 +31,7 @@ export function Server() {
   if (!keys) return <p className="muted">⏳ Einen Moment…</p>;
   return (
     <>
-      {(['anthropic', 'groq', 'openrouter', 'telegram'] as const).map((n) => <KeyCard key={n} name={n} status={keys[n]} onChange={setKeys} />)}
+      {(['anthropic', 'gemini', 'groq', 'openrouter', 'telegram'] as const).map((n) => <KeyCard key={n} name={n} status={keys[n]} onChange={setKeys} />)}
       <FallbackCard />
       <SmtpCard status={keys.smtp} onChange={setKeys} />
       <StripeCard status={keys.stripe} onChange={setKeys} />
@@ -54,7 +55,7 @@ function StatusLine({ s }: { s: KeyStatus }) {
   );
 }
 
-function KeyCard({ name, status, onChange }: { name: 'anthropic' | 'groq' | 'openrouter' | 'telegram'; status: KeyStatus; onChange: (k: Keys) => void }) {
+function KeyCard({ name, status, onChange }: { name: 'anthropic' | 'gemini' | 'groq' | 'openrouter' | 'telegram'; status: KeyStatus; onChange: (k: Keys) => void }) {
   const [run, view] = useAction();
   const [value, setValue] = useState('');
   const t = TITLES[name];
