@@ -81,12 +81,13 @@ test('Abos und Budgets: Free, Plus, Pro, Max – der Owner hat Max, Overrides ge
   // jedes bezahlte Abo bleibt im Plus: 100 % Nutzung kostet höchstens die Hälfte vom Netto
   for (const p of [PLANS.plus, PLANS.pro, PLANS.max]) {
     const spendEurCents = (weeklyBudgetMicroUsd(p) / 10_000) * 0.92 * WEEKS_PER_MONTH;
-    assert.ok(spendEurCents <= netMonthlyCents(p) * 0.5 + 0.01, `${p.id}: Marge mindestens 50 %`);
+    const share = p.id === 'max' ? 0.57 : 0.5;
+    assert.ok(spendEurCents <= netMonthlyCents(p) * share + 0.01, `${p.id}: Marge mindestens ${Math.round((1 - share) * 100)} %`);
   }
   assert.equal(PLANS.max.limits.mailboxes, 999);
   assert.deepEqual([PLANS.free, PLANS.plus, PLANS.pro, PLANS.max].map((p) => p.priceCents), [0, 800, 1500, 3500]);
-  // Vergleich ohne Zahlen: Plus gegen Free, Pro und Max gegen Plus
-  assert.deepEqual(usageComparison(Object.values(PLANS)), { free: null, plus: { base: 'free', factor: 10 }, pro: { base: 'plus', factor: 2 }, max: { base: 'plus', factor: 4 } });
+  // Vergleich ohne Zahlen: Pro und Max gegen Plus (Max wirklich 5×), Plus ohne Faktor
+  assert.deepEqual(usageComparison(Object.values(PLANS)), { free: null, plus: null, pro: { base: 'plus', factor: 2 }, max: { base: 'plus', factor: 5 } });
   // hasFeature je Abo: Bildschirmzeit erst ab Plus
   assert.equal(billing.planAllows(mia(), 'screenTime'), false);
   billing.giftPlan(mia().id, 'plus', null);

@@ -41,6 +41,8 @@ export interface Plan {
   /** Preis pro Monat in Euro-Cent */
   priceCents: number;
   limits: PlanLimits;
+  /** Eigener KI-Anteil vom Netto, sonst `BUDGET_SHARE` (Stella Max: 57 %, damit es wirklich 5× Plus ist; Marge bleibt ≥ 43 %) */
+  budgetShare?: number;
 }
 
 export const UNLIMITED = 999;
@@ -51,7 +53,7 @@ export const PLANS_BY_EDITION: Record<Edition, Record<PlanId, Plan>> = {
     free: { id: 'free', priceCents: 0, limits: { weeklyBudgetMicroUsd: 0, proTasksHomeworkOnly: true, mailboxes: 1, newsCount: 3, newsFavorites: false, screenTime: false, webTasks: false, priority: false, flashcardsPerMonth: 0, notesPerMonth: 0 } },
     plus: { id: 'plus', priceCents: 800, limits: { weeklyBudgetMicroUsd: 0, proTasksHomeworkOnly: false, mailboxes: 2, newsCount: 8, newsFavorites: false, screenTime: true, webTasks: true, priority: false, flashcardsPerMonth: 0, notesPerMonth: 0 } },
     pro: { id: 'pro', priceCents: 1500, limits: { weeklyBudgetMicroUsd: 0, proTasksHomeworkOnly: false, mailboxes: 4, newsCount: 8, newsFavorites: true, screenTime: true, webTasks: true, priority: false, flashcardsPerMonth: 0, notesPerMonth: 0 } },
-    max: { id: 'max', priceCents: 3500, limits: { weeklyBudgetMicroUsd: 0, proTasksHomeworkOnly: false, mailboxes: UNLIMITED, newsCount: 8, newsFavorites: true, screenTime: true, webTasks: true, priority: true, flashcardsPerMonth: 0, notesPerMonth: 0 } },
+    max: { id: 'max', priceCents: 3500, budgetShare: 0.57, limits: { weeklyBudgetMicroUsd: 0, proTasksHomeworkOnly: false, mailboxes: UNLIMITED, newsCount: 8, newsFavorites: true, screenTime: true, webTasks: true, priority: true, flashcardsPerMonth: 0, notesPerMonth: 0 } },
   },
   students: {
     // Hausübungen lösen (HÜ-Autopilot) geht auch im Free-Abo: proTasksHomeworkOnly
@@ -71,7 +73,7 @@ export function effectivePlan(id: PlanId, overrides: PlanOverrides = {}, edition
   const base = PLANS_BY_EDITION[edition][id];
   const o = overrides[id] ?? {};
   const { priceCents, ...limits } = o;
-  return { id, priceCents: priceCents ?? base.priceCents, limits: { ...base.limits, ...limits } };
+  return { id, priceCents: priceCents ?? base.priceCents, ...(base.budgetShare ? { budgetShare: base.budgetShare } : {}), limits: { ...base.limits, ...limits } };
 }
 
 // ---------- Nutzungsbudget ----------
@@ -100,12 +102,12 @@ export function netMonthlyCents(plan: Plan): number {
 /** KI-Budget pro Woche in Mikro-Dollar. `eurPerUsd`: Umrechnung (Server-Einstellung). */
 export function weeklyBudgetMicroUsd(plan: Plan, eurPerUsd = 0.92): number {
   if (plan.limits.weeklyBudgetMicroUsd > 0) return plan.limits.weeklyBudgetMicroUsd;
-  const cents = plan.priceCents ? (netMonthlyCents(plan) * BUDGET_SHARE) / WEEKS_PER_MONTH : FREE_WEEKLY_BUDGET_CENTS;
+  const cents = plan.priceCents ? (netMonthlyCents(plan) * (plan.budgetShare ?? BUDGET_SHARE)) / WEEKS_PER_MONTH : FREE_WEEKLY_BUDGET_CENTS;
   return Math.round(((cents / 100) / eurPerUsd) * 1e6);
 }
 
-/** Vergleichsstufe für „ca. N× so viel Nutzung wie …“ (wie bei Anthropic): Plus misst sich an Free, Pro und Max an Plus */
-export const COMPARE_BASE: Record<PlanId, PlanId | null> = { free: null, plus: 'free', pro: 'plus', max: 'plus' };
+/** Vergleichsstufe für „ca. N× so viel Nutzung wie …“ (wie bei Anthropic): Pro und Max messen sich an Plus; Plus zeigt nur seine Funktionen */
+export const COMPARE_BASE: Record<PlanId, PlanId | null> = { free: null, plus: null, pro: 'plus', max: 'plus' };
 
 /** Wie viel mehr Nutzung als die Vergleichsstufe (ganze Zahl, mindestens 1). Ohne genaue Zahlen – die sehen Kund:innen nie. */
 export function usageFactor(plan: Plan, base: Plan, eurPerUsd = 0.92): number {
